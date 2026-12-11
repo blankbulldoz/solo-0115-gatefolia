@@ -1,4 +1,4 @@
-from . import archive, codec, comparison, contracts, recode, receipts, window
+from . import archive, codec, comparison, contracts, handover, recode, receipts, window
 from .faults import Rejected
 from .qualification import qualify
 
@@ -45,5 +45,10 @@ def verify(vault, data):
     return receipts.validate(accepted, record)
 
 
+def hand_over(vault, data):
+    return handover.handover(contracts.packet(data.get("packet")), data)
+
+
 ACTIONS = {"intake": intake, "scope": scope, "compare": compare, "convert": convert,
-           "qualification": qualification, "publish": publish, "verify": verify}
+           "qualification": qualification, "publish": publish, "verify": verify,
+           "handover": hand_over}

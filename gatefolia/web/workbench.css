@@ -35,6 +35,9 @@ button:disabled { cursor: wait; opacity: .55; }
 .upload label { flex: 1; }
 .ribbon { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0 32px; }
 .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: white; margin: 10px 0 16px; }
+.handover { border: 1px solid var(--line); border-radius: 6px; background: var(--white); padding: 13px 15px; margin: 16px 0 32px; }
+.handover textarea { width: 100%; height: auto; font-family: ui-monospace, monospace; font-size: .82rem; padding: 6px 8px; }
+.handover details { margin: 4px 0; }
 table { width: 100%; min-width: 550px; border-collapse: collapse; }
 th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 12px; }
 th { font-size: .83rem; color: var(--muted); background: #eaf0e9; }

@@ -21,11 +21,25 @@ python3 -m gatefolia
 
 「转换表示」先复读新字节再提供下载。输入窗口越界、对照几何不符、原件损坏或资格不通过时，页面显示拒绝原因。现场异常可用样件选择中的截断、校验和错误、内层边界故障模拟。
 
+## 换拍出件（20 微秒 → 30 微秒）
+
+下一工位只认 30 微秒拍长。在「换拍出件」面板填目标拍长、并开上限、最短暗隔、触发拍号与非触发边沿容差，选择查询方式后提交当前已查验谱件：
+
+- **正式出件**：触发边沿与整段时长原样，非触发边沿在容差窗内重落拍格，返回按所选代别编码、可独立读回的成品，并列出逐条边沿从原件到目标件的物理时刻账。
+- **只查触发边沿**：不制件，单独核对每条触发边沿的源时刻与目标时刻（零位移）。
+- **最近拍取整对照**：演示朴素取整如何越过暗隔限制，仅返回对照不发成品。
+- 无可行放法时返回 422 和阻断依据，其中的源边沿坐标可回到原件定位；页面保留上一份通过件，可用同一入口再交一份可行件。
+
+```bash
+python3 -m gatefolia.rehearsal handover          # 两代源件各走一次：先阻断、后可行
+python3 -m gatefolia.rehearsal handover-stress   # 8 路 65,536 拍与 512 容差边沿，2 秒时限
+```
+
 ## 接口与复核
 
 入口均以 `/gatefolia/v1/` 开头。`GET sample/ladder?version=2` 获取二进制样件，其他样件为 `together` 和 `close-return`。`fault` 可取 `short`、`bad-crc` 或 `inner`。`GET register` 查看最近 30 张收条，可加 `wave_id` 筛选。`GET original/<packet_id>` 与 `GET receipt/<receipt_id>` 取回已存原件和收条。`GET ready` 用于同机就绪探测。
 
-JSON 操作走 `POST`，`packet` 是谱件的 Base64 字符串。`intake` 查验谱件，`scope` 加 `start` 和 `end` 读取半开区间，`compare` 加同样编码的 `reference` 对读，`convert` 加数字 `version` 出件，`qualification` 和 `publish` 加整数 `parallel` 和 `dark` 计算资格或签收，`verify` 加 JSON 对象 `receipt` 复算回执。服务支持最大 65,536 拍，二进制输入上限 327,704 字节。位级格式及校验顺序见 [PROJECT_SPEC.md](PROJECT_SPEC.md)。
+JSON 操作走 `POST`，`packet` 是谱件的 Base64 字符串。`intake` 查验谱件，`scope` 加 `start` 和 `end` 读取半开区间，`compare` 加同样编码的 `reference` 对读，`convert` 加数字 `version` 出件，`qualification` 和 `publish` 加整数 `parallel` 和 `dark` 计算资格或签收，`verify` 加 JSON 对象 `receipt` 复算回执。`handover` 加 `target_tick_us`、`parallel`、`dark`、`triggers`、`tolerances` 与 `probe`（`full`、`triggers`、`nearest`）换拍出件，无解以 422 返回带源边沿定位的 `block`。服务支持最大 65,536 拍，二进制输入上限 327,704 字节。位级格式及校验顺序见 [PROJECT_SPEC.md](PROJECT_SPEC.md)。
 
 可以在 Python 中用 `Clock(lanes, tick_us, ticks)` 与 `Program(clock, wave)` 制备确定性的离线谱件。`wave` 是逐拍开闸位掩码的 `bytes`。例如 `bytes([0, 1, 1, 2, 0])` 表示两路五拍的开关状态。`gatefolia.codec.encode(program, 1)` 和 `encode(program, 2)` 生成两代可读的谱件。生产样件的具体开区间见 `gatefolia/sample_waves.py`。
 

@@ -5,7 +5,7 @@ ENTRY = {"/": ("index.html", "text/html; charset=utf-8")}
 ALLOWED = {
     **ENTRY,
     **{f"/desk/{name}": (name, "text/javascript; charset=utf-8")
-       for name in ("desk.js", "client.js", "plot.js", "register.js", "display.js")},
+       for name in ("desk.js", "client.js", "plot.js", "register.js", "display.js", "handover.js")},
     "/desk/workbench.css": ("workbench.css", "text/css; charset=utf-8"),
     "/desk/scope.css": ("scope.css", "text/css; charset=utf-8"),
 }

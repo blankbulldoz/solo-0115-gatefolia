@@ -1,5 +1,6 @@
 import { asBlob, download, get, post, toPacket } from "./client.js";
 import { find, handle, note, representation } from "./display.js";
+import "./handover.js";
 import { renderWindow } from "./plot.js";
 import { refresh } from "./register.js";
 
@@ -20,6 +21,7 @@ async function accept(load, name) {
     const scope = await post("scope", { packet, start: 0, end });
     if (order !== nextSelection) return;
     current = { packet, summary };
+    window.__gatefoliaCurrent = current;
     find("current-name").textContent = name;
     find("clock-label").textContent = `${summary.lanes} 路 · ${summary.ticks} 拍 · 每拍 ${summary.tick_us} 微秒 · ${representation(summary.version)}`;
     find("window-form").elements.start.value = 0;

@@ -55,6 +55,14 @@
     {
       "workflow_id": "receipt",
       "command": "python3 -m gatefolia.rehearsal receipt"
+    },
+    {
+      "workflow_id": "handover",
+      "command": "python3 -m gatefolia.rehearsal handover"
+    },
+    {
+      "workflow_id": "handover-stress",
+      "command": "python3 -m gatefolia.rehearsal handover-stress"
     }
   ]
 }

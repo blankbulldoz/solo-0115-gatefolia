@@ -53,6 +53,34 @@
       <section><h2>同拍对读</h2><form id="compare-form" class="inline"><label>对照谱件<input name="file" type="file" required></label><button>比对</button></form><p class="notice" id="compare-result" role="status"></p></section>
       <section><h2>转换表示</h2><form id="convert-form" class="inline"><label>成品格式<select name="version"><option value="2">位平面</option><option value="1">边沿表</option></select></label><button>复读并下载</button></form><p class="notice" id="convert-result" role="status"></p></section>
     </div>
+    <section class="handover" aria-labelledby="handover-job-title">
+      <div class="title-line"><h2 id="handover-job-title">换拍出件 · 20 微秒 → 30 微秒</h2><p>触发边沿与整段时长原样，非触发边沿按容差窗重落拍格</p></div>
+      <form id="handover-form">
+        <div class="two">
+          <label>目标拍长（微秒）<input name="target_tick_us" type="number" min="21" value="30" required></label>
+          <label>成品格式<select name="version"><option value="1">边沿表</option><option value="2">位平面</option></select></label>
+        </div>
+        <div class="two">
+          <label>并开上限<input name="parallel" type="number" min="1" max="8" value="1" required></label>
+          <label>最短暗隔（目标拍）<input name="dark" type="number" min="0" value="2" required></label>
+        </div>
+        <div class="two">
+          <label>触发拍号（逗号分隔）<input name="triggers" value="0,9"></label>
+          <label>查询方式<select name="probe"><option value="full">正式出件</option><option value="nearest">最近拍取整对照</option><option value="triggers">只查触发边沿</option></select></label>
+        </div>
+        <details><summary>非触发边沿容差（源拍, 提前微秒, 迟到微秒）</summary>
+          <textarea name="tolerances" rows="4" spellcheck="false">3,20,20
+4,20,0
+7,20,20
+11,20,20</textarea></details>
+        <div class="buttons"><button class="accent">换拍出件</button></div>
+      </form>
+      <p class="notice" id="handover-result" role="status"></p>
+      <div class="table-wrap" hidden id="handover-moves-wrap"><table>
+        <thead><tr><th scope="col">边沿序</th><th scope="col">源时刻(μs)</th><th scope="col">目标时刻(μs)</th><th scope="col">位移(μs)</th><th scope="col">类型</th></tr></thead>
+        <tbody id="handover-moves"></tbody>
+      </table></div>
+    </section>
   </section>
   <section id="handover" aria-labelledby="handover-title">
     <div class="title-line"><h2 id="handover-title">交接记录</h2><form id="register-form" class="inline"><label>按时序摘要查找<input name="wave_id" maxlength="64" placeholder="留空查看最近交接"></label><button>刷新</button></form></div>

@@ -4,6 +4,7 @@ from threading import BoundedSemaphore
 
 from . import assets, routes, httpio
 from .faults import Rejected
+from .handover import HandoverBlocked
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -19,6 +20,8 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, resolve):
         try:
             output, status = resolve(), 200
+        except HandoverBlocked as exc:
+            output, status = {"error": exc.view(), "block": exc.block, "blocked": True}, exc.status
         except Rejected as exc:
             output, status = {"error": exc.view()}, exc.status
         except TimeoutError:
