@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "project_name": "solo-0115-gatefolia",
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "http",
+      "purpose": "接管连接、限定资源、解析提交并返回 HTTP 状态",
+      "paths": [
+        "gatefolia/server.py",
+        "gatefolia/httpio.py",
+        "gatefolia/contracts.py",
+        "gatefolia/routes.py"
+      ]
+    },
+    {
+      "id": "desk",
+      "purpose": "操作波形、签收条件与收条的浏览器呈现",
+      "paths": [
+        "gatefolia/assets.py",
+        "gatefolia/web/index.html",
+        "gatefolia/web/client.js",
+        "gatefolia/web/desk.js",
+        "gatefolia/web/plot.js",
+        "gatefolia/web/display.js",
+        "gatefolia/web/register.js",
+        "gatefolia/web/scope.css",
+        "gatefolia/web/workbench.css"
+      ]
+    },
+    {
+      "id": "samples",
+      "purpose": "确定性的多路合成时序和拒收工况",
+      "paths": [
+        "gatefolia/samples.py",
+        "gatefolia/sample_waves.py"
+      ]
+    },
+    {
+      "id": "framing",
+      "purpose": "定义谱件包络、字节范围及拒收偏移",
+      "paths": [
+        "gatefolia/envelope.py",
+        "gatefolia/limits.py",
+        "gatefolia/faults.py"
+      ]
+    },
+    {
+      "id": "representations",
+      "purpose": "编解码两代正文并验证出件的逐拍一致性",
+      "paths": [
+        "gatefolia/edges.py",
+        "gatefolia/planes.py",
+        "gatefolia/codec.py",
+        "gatefolia/recode.py"
+      ]
+    },
+    {
+      "id": "timeline",
+      "purpose": "拥有时拍、闸位、开区间及逐拍对读语义",
+      "paths": [
+        "gatefolia/geometry.py",
+        "gatefolia/program.py",
+        "gatefolia/runs.py",
+        "gatefolia/window.py",
+        "gatefolia/comparison.py"
+      ]
+    },
+    {
+      "id": "admission",
+      "purpose": "计算并开限值和复开暗隔的资格决定",
+      "paths": [
+        "gatefolia/policy.py",
+        "gatefolia/qualification.py"
+      ]
+    },
+    {
+      "id": "evidence",
+      "purpose": "区分原件、时序和收条身份并复算交接承诺",
+      "paths": [
+        "gatefolia/identity.py",
+        "gatefolia/receipts.py"
+      ]
+    },
+    {
+      "id": "storage",
+      "purpose": "同一事务同步交接痕迹与原件，按证据定位可重读材料",
+      "paths": [
+        "gatefolia/vault.py",
+        "gatefolia/vault_schema.py",
+        "gatefolia/archive.py",
+        "gatefolia/register.py"
+      ]
+    },
+    {
+      "id": "service",
+      "purpose": "串接公开的交接操作及有界运行演练",
+      "paths": [
+        "gatefolia/workbench.py",
+        "gatefolia/__main__.py",
+        "gatefolia/rehearsal.py",
+        "gatefolia/visit.py"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "issue",
+      "name": "制备样件",
+      "entry": "GET sample/<name>",
+      "module_ids": [
+        "http",
+        "samples",
+        "representations",
+        "framing",
+        "timeline"
+      ],
+      "success": "返回与工况一致的实际二进制字节",
+      "failure": "未知样式或表示拒绝",
+      "steps": [
+        "由 GET sample/<name> 处理来件或证据查询",
+        "返回与工况一致的实际二进制字节"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal issue"
+    },
+    {
+      "id": "intake",
+      "name": "收件查验",
+      "entry": "POST intake",
+      "module_ids": [
+        "http",
+        "framing",
+        "representations",
+        "evidence",
+        "service"
+      ],
+      "success": "完整核验后才交付原件和时序等摘要",
+      "failure": "返回带原件坐标的拒收原因",
+      "steps": [
+        "由 POST intake 处理来件或证据查询",
+        "完整核验后才交付原件和时序等摘要"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal intake"
+    },
+    {
+      "id": "scope",
+      "name": "逐拍窗口",
+      "entry": "POST scope",
+      "module_ids": [
+        "http",
+        "representations",
+        "timeline",
+        "service"
+      ],
+      "success": "提取时轴、每路开区间和开启拍数",
+      "failure": "超出时间范围和空窗口拒绝",
+      "steps": [
+        "由 POST scope 处理来件或证据查询",
+        "提取时轴、每路开区间和开启拍数"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal scope"
+    },
+    {
+      "id": "compare",
+      "name": "同拍对读",
+      "entry": "POST compare",
+      "module_ids": [
+        "http",
+        "representations",
+        "timeline",
+        "evidence",
+        "service"
+      ],
+      "success": "保留首差和各闸位差异拍数",
+      "failure": "不同时间几何拒绝对读",
+      "steps": [
+        "由 POST compare 处理来件或证据查询",
+        "保留首差和各闸位差异拍数"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal compare"
+    },
+    {
+      "id": "convert",
+      "name": "成品互转",
+      "entry": "POST convert",
+      "module_ids": [
+        "http",
+        "framing",
+        "representations",
+        "timeline",
+        "evidence",
+        "service"
+      ],
+      "success": "复读一致后出件，保留语义摘要",
+      "failure": "拒收失败输入且不返回半成品",
+      "steps": [
+        "由 POST convert 处理来件或证据查询",
+        "复读一致后出件，保留语义摘要"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal convert"
+    },
+    {
+      "id": "qualify",
+      "name": "资格核验",
+      "entry": "POST qualification",
+      "module_ids": [
+        "http",
+        "representations",
+        "timeline",
+        "admission",
+        "service"
+      ],
+      "success": "量出峰值、短暗隔和时间优先的违规",
+      "failure": "违规时有可定位的判断",
+      "steps": [
+        "由 POST qualification 处理来件或证据查询",
+        "量出峰值、短暗隔和时间优先的违规"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal qualify"
+    },
+    {
+      "id": "publish",
+      "name": "签发收条",
+      "entry": "POST publish",
+      "module_ids": [
+        "http",
+        "representations",
+        "timeline",
+        "admission",
+        "evidence",
+        "storage",
+        "service"
+      ],
+      "success": "同一事务签发原件和收条，重投得同收条",
+      "failure": "坏包和资格不合格都不能发布",
+      "steps": [
+        "由 POST publish 处理来件或证据查询",
+        "同一事务签发原件和收条，重投得同收条"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal publish"
+    },
+    {
+      "id": "original",
+      "name": "取回原件",
+      "entry": "GET original/<packet_id>",
+      "module_ids": [
+        "http",
+        "storage",
+        "evidence"
+      ],
+      "success": "返回原件并验证摘要",
+      "failure": "未知摘要拒绝",
+      "steps": [
+        "由 GET original/<packet_id> 处理来件或证据查询",
+        "返回原件并验证摘要"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal original"
+    },
+    {
+      "id": "register",
+      "name": "查看交接",
+      "entry": "GET register",
+      "module_ids": [
+        "http",
+        "storage",
+        "evidence"
+      ],
+      "success": "按时序摘要查回该时序不同表示的收条",
+      "failure": "没有符合摘要的记录时显示空表",
+      "steps": [
+        "由 GET register 处理来件或证据查询",
+        "按时序摘要查回该时序不同表示的收条"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal register"
+    },
+    {
+      "id": "verify",
+      "name": "交回复验",
+      "entry": "POST verify",
+      "module_ids": [
+        "http",
+        "representations",
+        "timeline",
+        "admission",
+        "evidence",
+        "service"
+      ],
+      "success": "用外来原件和收条独立复算条件和摘要",
+      "failure": "同谱不同原件不通过原收条的复验",
+      "steps": [
+        "由 POST verify 处理来件或证据查询",
+        "用外来原件和收条独立复算条件和摘要"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal verify"
+    },
+    {
+      "id": "receipt",
+      "name": "取回收条",
+      "entry": "GET receipt/<receipt_id>",
+      "module_ids": [
+        "http",
+        "storage",
+        "evidence"
+      ],
+      "success": "返回原记录，能根据固定内容摘要复核",
+      "failure": "未知收条返回缺失",
+      "steps": [
+        "由 GET receipt/<receipt_id> 处理来件或证据查询",
+        "返回原记录，能根据固定内容摘要复核"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal receipt"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "batch_transaction",
+      "capacity",
+      "concurrency",
+      "error_propagation",
+      "export_freeze",
+      "idempotency",
+      "lineage",
+      "policy_rules",
+      "snapshot_consistency",
+      "time_semantics",
+      "versioning_audit"
+    ]
+  }
+}

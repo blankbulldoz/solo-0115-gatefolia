@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "language": "Python",
+  "frontend": "HTML, CSS, JavaScript",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".css",
+    ".js"
+  ],
+  "testing": "deferred",
+  "build_command": "python3 -m compileall -q gatefolia",
+  "workflow_checks": [
+    {
+      "workflow_id": "issue",
+      "command": "python3 -m gatefolia.rehearsal issue"
+    },
+    {
+      "workflow_id": "intake",
+      "command": "python3 -m gatefolia.rehearsal intake"
+    },
+    {
+      "workflow_id": "scope",
+      "command": "python3 -m gatefolia.rehearsal scope"
+    },
+    {
+      "workflow_id": "compare",
+      "command": "python3 -m gatefolia.rehearsal compare"
+    },
+    {
+      "workflow_id": "convert",
+      "command": "python3 -m gatefolia.rehearsal convert"
+    },
+    {
+      "workflow_id": "qualify",
+      "command": "python3 -m gatefolia.rehearsal qualify"
+    },
+    {
+      "workflow_id": "publish",
+      "command": "python3 -m gatefolia.rehearsal publish"
+    },
+    {
+      "workflow_id": "original",
+      "command": "python3 -m gatefolia.rehearsal original"
+    },
+    {
+      "workflow_id": "register",
+      "command": "python3 -m gatefolia.rehearsal register"
+    },
+    {
+      "workflow_id": "verify",
+      "command": "python3 -m gatefolia.rehearsal verify"
+    },
+    {
+      "workflow_id": "receipt",
+      "command": "python3 -m gatefolia.rehearsal receipt"
+    }
+  ]
+}

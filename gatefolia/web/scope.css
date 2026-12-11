@@ -1,0 +1,15 @@
+.workspace { background: #15282e; color: #e9f1ee; border-radius: 6px; overflow: hidden; min-width: 0; }
+.scope-header, .scope-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 15px; flex-wrap: wrap; }
+.scope-header p { color: #bfcecc; font-size: .83rem; }
+.legend { display: flex; align-items: center; gap: 8px; color: #c7d9d5; font-size: .83rem; }
+.legend span { width: 18px; height: 8px; display: inline-block; border-radius: 2px; background: #b7df78; }
+#plot { display: block; width: 100%; height: 256px; background: #101f24; }
+.scope-footer { border-top: 1px solid #355158; align-items: start; }
+.scope-footer label { color: #d4ded8; }
+.scope-footer input { width: 88px; background: #23393d; color: #f0f5f0; border-color: #537175; }
+.scope-footer form { margin: 0; }
+.scope-footer details { font-size: .85rem; padding: 5px 0; max-width: 100%; }
+.scope-footer summary { cursor: pointer; }
+#interval-summary { margin: 5px 0; max-height: 170px; overflow: auto; overflow-wrap: anywhere; padding-left: 20px; }
+.workspace .notice { color: #bfcecc; padding: 0 15px 8px; }
+.workspace .notice[data-error] { color: #ffd1a5; }

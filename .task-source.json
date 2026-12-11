@@ -1,0 +1,2435 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "系统与存储",
+  "project_subdirection": "畸形字节流对抗编解码",
+  "supported_task_types": [
+    "功能开发",
+    "代码重构",
+    "功能优化",
+    "质量保障",
+    "项目维护",
+    "技术讨论",
+    "问题排查与诊断"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "时间几何、读回位平面、时轴窗口和出件可接入异时钟制件、跳转换场和带来源的复原。",
+      "source_anchors": [
+        "gatefolia/program.py",
+        "gatefolia/codec.py",
+        "gatefolia/recode.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "11 条 HTTP 实操及坏样本与正常恢复对照未发现违背本版陈述的可复现缺陷。",
+      "source_anchors": [
+        "gatefolia/rehearsal.py",
+        "gatefolia/faults.py"
+      ]
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "固定包络优先级与两代解码可在拆分接收边界时复用，错误偏移、原字节身份和成品复读仍需一致。",
+      "source_anchors": [
+        "gatefolia/envelope.py",
+        "gatefolia/edges.py",
+        "gatefolia/planes.py",
+        "gatefolia/codec.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "拒收查验、同拍对读和签收资格已有明确行为，可改变现场复核与决策规则。",
+      "source_anchors": [
+        "gatefolia/comparison.py",
+        "gatefolia/qualification.py",
+        "gatefolia/envelope.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "本版只用标准库和一份无历史迁移要求的 SQLite 模式，通过格式转换即可完成当前兼容承诺。未找到明确目标迁移环境。",
+      "source_anchors": [
+        "gatefolia/vault_schema.py",
+        "gatefolia/recode.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "拒收样件工况和两代同语义出件支持用独立期望验证层级校验、语义以及签收是否发生。",
+      "source_anchors": [
+        "gatefolia/samples.py",
+        "gatefolia/rehearsal.py",
+        "gatefolia/archive.py"
+      ]
+    },
+    "项目维护": {
+      "status": "supported",
+      "reason": "两代字节约定、收条核对次序和外部接收端的材料校验可维护跨实现的协议交接包。",
+      "source_anchors": [
+        "gatefolia/envelope.py",
+        "gatefolia/planes.py",
+        "gatefolia/register.py"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "相同波形会因切换密度在稀疏边沿与位平面间改变制件和复读成本，有真实选型条件。本轮分析槽给诊断。",
+      "source_anchors": [
+        "gatefolia/edges.py",
+        "gatefolia/planes.py",
+        "gatefolia/recode.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "supported",
+      "reason": "同语义而原件不同、有坏字节或更严暗隔的交件需分离三类原因，能在同服务重走复核。",
+      "source_anchors": [
+        "gatefolia/identity.py",
+        "gatefolia/qualification.py",
+        "gatefolia/receipts.py"
+      ]
+    },
+    "部署运维": {
+      "status": "unsupported",
+      "reason": "项目是回环工位，只有单站生产进程与共享本机存档，无部署接替目标、远端路由或多站真实工况。",
+      "source_anchors": [
+        "gatefolia/__main__.py",
+        "gatefolia/vault.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "unsupported",
+      "reason": "现有现场材料全部在固定工位合成，未发现需跨实际系统执行、且够独立的闸谱交接安排。",
+      "source_anchors": [
+        "gatefolia/sample_waves.py",
+        "gatefolia/rehearsal.py"
+      ]
+    }
+  },
+  "entities": [
+    {
+      "id": "clock",
+      "label": "时序几何",
+      "invariants": [
+        "路数、总拍与拍长共同建立零起点时轴"
+      ]
+    },
+    {
+      "id": "program",
+      "label": "闸位时序",
+      "invariants": [
+        "每拍恰有一组掩码，未声明闸位恒清零"
+      ]
+    },
+    {
+      "id": "envelope",
+      "label": "谱件包络",
+      "invariants": [
+        "头尾和声明正文长度确定唯一包边界"
+      ]
+    },
+    {
+      "id": "edge",
+      "label": "边沿记录",
+      "invariants": [
+        "严格递增拍号与非零翻转掩码"
+      ]
+    },
+    {
+      "id": "plane",
+      "label": "闸位平面",
+      "invariants": [
+        "尾位不得超出有效拍数，每闸分区完整"
+      ]
+    },
+    {
+      "id": "window",
+      "label": "观察窗口",
+      "invariants": [
+        "半开窗口用原时轴拍号"
+      ]
+    },
+    {
+      "id": "policy",
+      "label": "放行条件",
+      "invariants": [
+        "暗隔只判两次真实开段之间，同拍并开独立"
+      ]
+    },
+    {
+      "id": "original",
+      "label": "已签原件",
+      "invariants": [
+        "按精确接收字节寻址"
+      ]
+    },
+    {
+      "id": "receipt",
+      "label": "资格收条",
+      "invariants": [
+        "绑定原件、闸位语义、条件和结果"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "intake",
+      "states": [
+        "arrived",
+        "envelope_valid",
+        "decoded",
+        "rejected"
+      ],
+      "transitions": [
+        "arrived->envelope_valid",
+        "envelope_valid->decoded",
+        "arrived->rejected",
+        "envelope_valid->rejected"
+      ],
+      "invariants": [
+        "拒收后不会生成语义摘要"
+      ]
+    },
+    {
+      "subject": "conversion",
+      "states": [
+        "source",
+        "checked",
+        "encoded",
+        "reread",
+        "available",
+        "refused"
+      ],
+      "transitions": [
+        "source->checked",
+        "checked->encoded",
+        "encoded->reread",
+        "reread->available",
+        "source->refused",
+        "reread->refused"
+      ],
+      "invariants": [
+        "可下载只来源于经过一致性复读的字节"
+      ]
+    },
+    {
+      "subject": "qualification",
+      "states": [
+        "decoded",
+        "judged",
+        "eligible",
+        "unqualified"
+      ],
+      "transitions": [
+        "decoded->judged",
+        "judged->eligible",
+        "judged->unqualified"
+      ],
+      "invariants": [
+        "所有输出依据同一合法整谱与条件"
+      ]
+    },
+    {
+      "subject": "receipt",
+      "states": [
+        "candidate",
+        "durable",
+        "reproduced",
+        "failed"
+      ],
+      "transitions": [
+        "candidate->durable",
+        "candidate->failed",
+        "durable->reproduced",
+        "durable->failed"
+      ],
+      "invariants": [
+        "存档写入和复算各自有证据边界"
+      ]
+    },
+    {
+      "subject": "desk_selection",
+      "states": [
+        "empty",
+        "selected",
+        "validating",
+        "kept",
+        "replaced"
+      ],
+      "transitions": [
+        "empty->validating",
+        "validating->selected",
+        "selected->validating",
+        "validating->kept",
+        "validating->replaced"
+      ],
+      "invariants": [
+        "拒收维持上一份显示，晚到的响应不能替换新选择"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "batch_transaction",
+      "occupied_by": [
+        "atomic"
+      ],
+      "available": true
+    },
+    {
+      "family": "capacity",
+      "occupied_by": [
+        "wire-size"
+      ],
+      "available": true
+    },
+    {
+      "family": "error_propagation",
+      "occupied_by": [
+        "frame-priority",
+        "edge-mask",
+        "plane-padding"
+      ],
+      "available": true
+    },
+    {
+      "family": "export_freeze",
+      "occupied_by": [
+        "retrieve"
+      ],
+      "available": true
+    },
+    {
+      "family": "idempotency",
+      "occupied_by": [
+        "reissue"
+      ],
+      "available": true
+    },
+    {
+      "family": "lineage",
+      "occupied_by": [
+        "recode",
+        "semantic-index"
+      ],
+      "available": true
+    },
+    {
+      "family": "policy_rules",
+      "occupied_by": [
+        "peak"
+      ],
+      "available": true
+    },
+    {
+      "family": "snapshot_consistency",
+      "occupied_by": [
+        "recompute"
+      ],
+      "available": true
+    },
+    {
+      "family": "time_semantics",
+      "occupied_by": [
+        "window-left",
+        "window-right",
+        "first-difference",
+        "dark-gap"
+      ],
+      "available": true
+    },
+    {
+      "family": "versioning_audit",
+      "occupied_by": [
+        "receipt-replay"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "wire-size",
+      "anchor": "完整包络尺寸",
+      "entry": "GET sample/<name>",
+      "distinct_outcome": "梯脉有两代字节长度 59 与 40",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "frame-priority",
+      "anchor": "外层拒收",
+      "entry": "POST intake",
+      "distinct_outcome": "CRC 错误定位尾部校验字段",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "edge-mask",
+      "anchor": "边沿记录闸位",
+      "entry": "POST intake",
+      "distinct_outcome": "有效外层之内零翻转掩码拒收于字节 24",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "plane-padding",
+      "anchor": "位平面末位",
+      "entry": "POST intake",
+      "distinct_outcome": "梯脉第一闸位尾位超纲拒收于字节 23",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "window-left",
+      "anchor": "窗口左边沿",
+      "entry": "POST scope",
+      "distinct_outcome": "闸 0 跨窗口左沿时只算窗口内三拍",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "window-right",
+      "anchor": "窗口右边沿",
+      "entry": "POST scope",
+      "distinct_outcome": "闸 1 在第 11 拍之前开启四拍",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "first-difference",
+      "anchor": "首差观测",
+      "entry": "POST compare",
+      "distinct_outcome": "梯脉与齐亮在第 2 拍看见首个并开差异",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "recode",
+      "anchor": "成品身份",
+      "entry": "POST convert",
+      "distinct_outcome": "转换前后原件摘要改变但时序摘要相同",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "peak",
+      "anchor": "同拍并开",
+      "entry": "POST qualification",
+      "distinct_outcome": "齐亮在第 2 拍触发同时开启限制",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "dark-gap",
+      "anchor": "复开暗隔",
+      "entry": "POST qualification",
+      "distinct_outcome": "贴边复开于第 8 拍表明前段暗隔实测一拍",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "atomic",
+      "anchor": "发布事务",
+      "entry": "POST publish",
+      "distinct_outcome": "坏件与资格失败分别拒收且无新收条",
+      "mechanism": "batch_transaction"
+    },
+    {
+      "id": "reissue",
+      "anchor": "同请求重投",
+      "entry": "POST publish",
+      "distinct_outcome": "同原件同条件重投复用同一张收条",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "retrieve",
+      "anchor": "原件摘要取回",
+      "entry": "GET original/<packet_id>",
+      "distinct_outcome": "按已发布摘要取回原字节，未知摘要返回 404",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "semantic-index",
+      "anchor": "同谱多表示目录",
+      "entry": "GET register",
+      "distinct_outcome": "同谱的两代原件可分别出现在交接目录",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "recompute",
+      "anchor": "独立资格复算",
+      "entry": "POST verify",
+      "distinct_outcome": "交还另一代同谱原件时原收条拒绝复验",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "receipt-replay",
+      "anchor": "收条内容身份",
+      "entry": "GET receipt/<receipt_id>",
+      "distinct_outcome": "按主张的收条号核对其完整内容再返回",
+      "mechanism": "versioning_audit"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "issue",
+      "description": "格式表示可变，同一灯序仍有相同闸位。",
+      "observable_failure": "未知样式或表示拒绝"
+    },
+    {
+      "workflow_id": "intake",
+      "description": "合法校验和只证明包络，内层有独立边界。",
+      "observable_failure": "返回带原件坐标的拒收原因"
+    },
+    {
+      "workflow_id": "scope",
+      "description": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable_failure": "超出时间范围和空窗口拒绝"
+    },
+    {
+      "workflow_id": "compare",
+      "description": "不同表示可能同谱，几何改变使掩码不能直接对比。",
+      "observable_failure": "不同时间几何拒绝对读"
+    },
+    {
+      "workflow_id": "convert",
+      "description": "压缩表示变动不能损失末拍或位序。",
+      "observable_failure": "拒收失败输入且不返回半成品"
+    },
+    {
+      "workflow_id": "qualify",
+      "description": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable_failure": "违规时有可定位的判断"
+    },
+    {
+      "workflow_id": "publish",
+      "description": "规则、原字节和决定须作为一份持久证据。",
+      "observable_failure": "坏包和资格不合格都不能发布"
+    },
+    {
+      "workflow_id": "original",
+      "description": "同谱多份原件，可复核身份仍是原字节。",
+      "observable_failure": "未知摘要拒绝"
+    },
+    {
+      "workflow_id": "register",
+      "description": "同一时序摘要可对应多份原件与资格。",
+      "observable_failure": "没有符合摘要的记录时显示空表"
+    },
+    {
+      "workflow_id": "verify",
+      "description": "时序相等与交回证据相等的强度有别。",
+      "observable_failure": "同谱不同原件不通过原收条的复验"
+    },
+    {
+      "workflow_id": "receipt",
+      "description": "记录复读要区分存档索引、原件与收条内容身份。",
+      "observable_failure": "未知收条返回缺失"
+    }
+  ],
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "planned_output_types": [
+      "功能开发",
+      "功能优化",
+      "代码重构",
+      "项目维护",
+      "问题排查与诊断"
+    ],
+    "minimum_anchors": {
+      "功能开发": 15,
+      "功能优化": 15,
+      "代码重构": 15,
+      "项目维护": 15,
+      "问题排查与诊断": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "prompt_anchors": [
+    {
+      "id": "wire-size-1",
+      "task_type": "功能开发",
+      "capability_family": "capacity",
+      "subject": "有限接收缓存按实物分页",
+      "state": "梯脉有两代字节长度 59 与 40",
+      "invariant": "格式表示可变，同一灯序仍有相同闸位。",
+      "observable": "返回与工况一致的实际二进制字节",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "issue"
+      ],
+      "source_anchors": [
+        "gatefolia/samples.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/samples.py",
+          "gatefolia/envelope.py"
+        ]
+      },
+      "extension_seam_id": "wire-size"
+    },
+    {
+      "id": "wire-size-2",
+      "task_type": "功能优化",
+      "capability_family": "capacity",
+      "subject": "出件前预报两代的可传输容量",
+      "state": "梯脉有两代字节长度 59 与 40",
+      "invariant": "格式表示可变，同一灯序仍有相同闸位。",
+      "observable": "返回与工况一致的实际二进制字节",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "issue"
+      ],
+      "source_anchors": [
+        "gatefolia/samples.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/samples.py",
+          "gatefolia/envelope.py"
+        ]
+      }
+    },
+    {
+      "id": "wire-size-3",
+      "task_type": "代码重构",
+      "capability_family": "capacity",
+      "subject": "独立封包边界契约",
+      "state": "梯脉有两代字节长度 59 与 40",
+      "invariant": "格式表示可变，同一灯序仍有相同闸位。",
+      "observable": "返回与工况一致的实际二进制字节",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "issue"
+      ],
+      "source_anchors": [
+        "gatefolia/samples.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/samples.py",
+          "gatefolia/envelope.py"
+        ]
+      }
+    },
+    {
+      "id": "wire-size-4",
+      "task_type": "项目维护",
+      "capability_family": "capacity",
+      "subject": "跨厂样件字节索引",
+      "state": "梯脉有两代字节长度 59 与 40",
+      "invariant": "格式表示可变，同一灯序仍有相同闸位。",
+      "observable": "返回与工况一致的实际二进制字节",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "issue"
+      ],
+      "source_anchors": [
+        "gatefolia/samples.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/samples.py",
+          "gatefolia/envelope.py"
+        ]
+      }
+    },
+    {
+      "id": "wire-size-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "capacity",
+      "subject": "容量拒绝与截断区分",
+      "state": "梯脉有两代字节长度 59 与 40",
+      "invariant": "格式表示可变，同一灯序仍有相同闸位。",
+      "observable": "返回与工况一致的实际二进制字节",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "issue"
+      ],
+      "source_anchors": [
+        "gatefolia/samples.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/samples.py",
+          "gatefolia/envelope.py"
+        ]
+      }
+    },
+    {
+      "id": "frame-priority-1",
+      "task_type": "功能开发",
+      "capability_family": "error_propagation",
+      "subject": "分段材料的来源连续性核查",
+      "state": "CRC 错误定位尾部校验字段",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/envelope.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/envelope.py",
+          "gatefolia/codec.py"
+        ]
+      },
+      "extension_seam_id": "frame-priority"
+    },
+    {
+      "id": "frame-priority-2",
+      "task_type": "功能优化",
+      "capability_family": "error_propagation",
+      "subject": "拒收中显示外层可信范围",
+      "state": "CRC 错误定位尾部校验字段",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/envelope.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/envelope.py",
+          "gatefolia/codec.py"
+        ]
+      }
+    },
+    {
+      "id": "frame-priority-3",
+      "task_type": "代码重构",
+      "capability_family": "error_propagation",
+      "subject": "流式输入保持校验优先",
+      "state": "CRC 错误定位尾部校验字段",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/envelope.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/envelope.py",
+          "gatefolia/codec.py"
+        ]
+      }
+    },
+    {
+      "id": "frame-priority-4",
+      "task_type": "项目维护",
+      "capability_family": "error_propagation",
+      "subject": "外层与内层同时损坏时的接收手册",
+      "state": "CRC 错误定位尾部校验字段",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/envelope.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/envelope.py",
+          "gatefolia/codec.py"
+        ]
+      }
+    },
+    {
+      "id": "frame-priority-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "error_propagation",
+      "subject": "长度正确但 CRC 不符的来路判断",
+      "state": "CRC 错误定位尾部校验字段",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/envelope.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/envelope.py",
+          "gatefolia/codec.py"
+        ]
+      }
+    },
+    {
+      "id": "edge-mask-1",
+      "task_type": "功能开发",
+      "capability_family": "error_propagation",
+      "subject": "合成一份具有同拍切换的换场文件",
+      "state": "有效外层之内零翻转掩码拒收于字节 24",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/edges.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/edges.py",
+          "gatefolia/codec.py"
+        ]
+      },
+      "extension_seam_id": "edge-mask"
+    },
+    {
+      "id": "edge-mask-2",
+      "task_type": "功能优化",
+      "capability_family": "error_propagation",
+      "subject": "已拒收边沿表的可核验范围",
+      "state": "有效外层之内零翻转掩码拒收于字节 24",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/edges.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/edges.py",
+          "gatefolia/codec.py"
+        ]
+      }
+    },
+    {
+      "id": "edge-mask-3",
+      "task_type": "代码重构",
+      "capability_family": "error_propagation",
+      "subject": "任意连续分段的边沿正文接收",
+      "state": "有效外层之内零翻转掩码拒收于字节 24",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/edges.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/edges.py",
+          "gatefolia/codec.py"
+        ]
+      }
+    },
+    {
+      "id": "edge-mask-4",
+      "task_type": "项目维护",
+      "capability_family": "error_propagation",
+      "subject": "正值和非法翻转的字节对照",
+      "state": "有效外层之内零翻转掩码拒收于字节 24",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/edges.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/edges.py",
+          "gatefolia/codec.py"
+        ]
+      }
+    },
+    {
+      "id": "edge-mask-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "error_propagation",
+      "subject": "定位边沿值错与表记录整体偏移的区别",
+      "state": "有效外层之内零翻转掩码拒收于字节 24",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/edges.py",
+        "gatefolia/codec.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/edges.py",
+          "gatefolia/codec.py"
+        ]
+      }
+    },
+    {
+      "id": "plane-padding-1",
+      "task_type": "功能开发",
+      "capability_family": "error_propagation",
+      "subject": "接收含已知位标志的回读平面",
+      "state": "梯脉第一闸位尾位超纲拒收于字节 23",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/planes.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/planes.py",
+          "gatefolia/envelope.py"
+        ]
+      },
+      "extension_seam_id": "plane-padding"
+    },
+    {
+      "id": "plane-padding-2",
+      "task_type": "功能优化",
+      "capability_family": "error_propagation",
+      "subject": "区分全闭与尚未验证的闸位",
+      "state": "梯脉第一闸位尾位超纲拒收于字节 23",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/planes.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/planes.py",
+          "gatefolia/envelope.py"
+        ]
+      }
+    },
+    {
+      "id": "plane-padding-3",
+      "task_type": "代码重构",
+      "capability_family": "error_propagation",
+      "subject": "平面字边界从一次读入改用连续分段",
+      "state": "梯脉第一闸位尾位超纲拒收于字节 23",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/planes.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/planes.py",
+          "gatefolia/envelope.py"
+        ]
+      }
+    },
+    {
+      "id": "plane-padding-4",
+      "task_type": "项目维护",
+      "capability_family": "error_propagation",
+      "subject": "尾部非整字节的接收对照向量",
+      "state": "梯脉第一闸位尾位超纲拒收于字节 23",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/planes.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/planes.py",
+          "gatefolia/envelope.py"
+        ]
+      }
+    },
+    {
+      "id": "plane-padding-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "error_propagation",
+      "subject": "区分有效末拍和拒收尾填充",
+      "state": "梯脉第一闸位尾位超纲拒收于字节 23",
+      "invariant": "合法校验和只证明包络，内层有独立边界。",
+      "observable": "完整核验后才交付原件和时序等摘要",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "intake"
+      ],
+      "source_anchors": [
+        "gatefolia/planes.py",
+        "gatefolia/envelope.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/planes.py",
+          "gatefolia/envelope.py"
+        ]
+      }
+    },
+    {
+      "id": "window-left-1",
+      "task_type": "功能开发",
+      "capability_family": "time_semantics",
+      "subject": "分段装载后保持越页高电平",
+      "state": "闸 0 跨窗口左沿时只算窗口内三拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/runs.py"
+        ]
+      },
+      "extension_seam_id": "window-left"
+    },
+    {
+      "id": "window-left-2",
+      "task_type": "功能优化",
+      "capability_family": "time_semantics",
+      "subject": "移动窗口仍用原件坐标查升沿",
+      "state": "闸 0 跨窗口左沿时只算窗口内三拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/runs.py"
+        ]
+      }
+    },
+    {
+      "id": "window-left-3",
+      "task_type": "代码重构",
+      "capability_family": "time_semantics",
+      "subject": "窗口裁剪从谱件分段解码消费同一时轴",
+      "state": "闸 0 跨窗口左沿时只算窗口内三拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/runs.py"
+        ]
+      }
+    },
+    {
+      "id": "window-left-4",
+      "task_type": "项目维护",
+      "capability_family": "time_semantics",
+      "subject": "维护沿跨起点的示例范围",
+      "state": "闸 0 跨窗口左沿时只算窗口内三拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/runs.py"
+        ]
+      }
+    },
+    {
+      "id": "window-left-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "time_semantics",
+      "subject": "排除裁剪造成的假合拍",
+      "state": "闸 0 跨窗口左沿时只算窗口内三拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/runs.py"
+        ]
+      }
+    },
+    {
+      "id": "window-right-1",
+      "task_type": "功能开发",
+      "capability_family": "time_semantics",
+      "subject": "确证不同接收时钟可表达的终止边界",
+      "state": "闸 1 在第 11 拍之前开启四拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/geometry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/geometry.py"
+        ]
+      },
+      "extension_seam_id": "window-right"
+    },
+    {
+      "id": "window-right-2",
+      "task_type": "功能优化",
+      "capability_family": "time_semantics",
+      "subject": "窗口对读只比较双方覆盖的拍",
+      "state": "闸 1 在第 11 拍之前开启四拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/geometry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/geometry.py"
+        ]
+      }
+    },
+    {
+      "id": "window-right-3",
+      "task_type": "代码重构",
+      "capability_family": "time_semantics",
+      "subject": "域内窗口与正文宽度保留同一边界",
+      "state": "闸 1 在第 11 拍之前开启四拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/geometry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/geometry.py"
+        ]
+      }
+    },
+    {
+      "id": "window-right-4",
+      "task_type": "项目维护",
+      "capability_family": "time_semantics",
+      "subject": "维护刚好止于字节边界的例子",
+      "state": "闸 1 在第 11 拍之前开启四拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/geometry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/geometry.py"
+        ]
+      }
+    },
+    {
+      "id": "window-right-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "time_semantics",
+      "subject": "区分真正缺尾与上次只选了短窗口",
+      "state": "闸 1 在第 11 拍之前开启四拍",
+      "invariant": "跨边界开启需裁剪且保留原绝对拍号。",
+      "observable": "提取时轴、每路开区间和开启拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "scope"
+      ],
+      "source_anchors": [
+        "gatefolia/window.py",
+        "gatefolia/geometry.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/window.py",
+          "gatefolia/geometry.py"
+        ]
+      }
+    },
+    {
+      "id": "first-difference-1",
+      "task_type": "功能开发",
+      "capability_family": "time_semantics",
+      "subject": "两份可执行候选间的合格换场",
+      "state": "梯脉与齐亮在第 2 拍看见首个并开差异",
+      "invariant": "不同表示可能同谱，几何改变使掩码不能直接对比。",
+      "observable": "保留首差和各闸位差异拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "gatefolia/comparison.py",
+        "gatefolia/sample_waves.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/comparison.py",
+          "gatefolia/sample_waves.py"
+        ]
+      },
+      "extension_seam_id": "first-difference"
+    },
+    {
+      "id": "first-difference-2",
+      "task_type": "功能优化",
+      "capability_family": "time_semantics",
+      "subject": "存在触发偏位时评估对读歧义",
+      "state": "梯脉与齐亮在第 2 拍看见首个并开差异",
+      "invariant": "不同表示可能同谱，几何改变使掩码不能直接对比。",
+      "observable": "保留首差和各闸位差异拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "gatefolia/comparison.py",
+        "gatefolia/sample_waves.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/comparison.py",
+          "gatefolia/sample_waves.py"
+        ]
+      }
+    },
+    {
+      "id": "first-difference-3",
+      "task_type": "代码重构",
+      "capability_family": "time_semantics",
+      "subject": "统一两代正文的首差消费接口",
+      "state": "梯脉与齐亮在第 2 拍看见首个并开差异",
+      "invariant": "不同表示可能同谱，几何改变使掩码不能直接对比。",
+      "observable": "保留首差和各闸位差异拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "gatefolia/comparison.py",
+        "gatefolia/sample_waves.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/comparison.py",
+          "gatefolia/sample_waves.py"
+        ]
+      }
+    },
+    {
+      "id": "first-difference-4",
+      "task_type": "项目维护",
+      "capability_family": "time_semantics",
+      "subject": "维护重合开边沿与首差示例",
+      "state": "梯脉与齐亮在第 2 拍看见首个并开差异",
+      "invariant": "不同表示可能同谱，几何改变使掩码不能直接对比。",
+      "observable": "保留首差和各闸位差异拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "gatefolia/comparison.py",
+        "gatefolia/sample_waves.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/comparison.py",
+          "gatefolia/sample_waves.py"
+        ]
+      }
+    },
+    {
+      "id": "first-difference-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "time_semantics",
+      "subject": "区分真实位序错和完整包络内的翻转差",
+      "state": "梯脉与齐亮在第 2 拍看见首个并开差异",
+      "invariant": "不同表示可能同谱，几何改变使掩码不能直接对比。",
+      "observable": "保留首差和各闸位差异拍数",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "gatefolia/comparison.py",
+        "gatefolia/sample_waves.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/comparison.py",
+          "gatefolia/sample_waves.py"
+        ]
+      }
+    },
+    {
+      "id": "recode-1",
+      "task_type": "功能开发",
+      "capability_family": "lineage",
+      "subject": "保持物理边沿的异时钟复刻",
+      "state": "转换前后原件摘要改变但时序摘要相同",
+      "invariant": "压缩表示变动不能损失末拍或位序。",
+      "observable": "复读一致后出件，保留语义摘要",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "convert"
+      ],
+      "source_anchors": [
+        "gatefolia/recode.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/recode.py",
+          "gatefolia/identity.py"
+        ]
+      },
+      "extension_seam_id": "recode"
+    },
+    {
+      "id": "recode-2",
+      "task_type": "功能优化",
+      "capability_family": "lineage",
+      "subject": "转表示时给交付方实际格式差异",
+      "state": "转换前后原件摘要改变但时序摘要相同",
+      "invariant": "压缩表示变动不能损失末拍或位序。",
+      "observable": "复读一致后出件，保留语义摘要",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "convert"
+      ],
+      "source_anchors": [
+        "gatefolia/recode.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/recode.py",
+          "gatefolia/identity.py"
+        ]
+      }
+    },
+    {
+      "id": "recode-3",
+      "task_type": "代码重构",
+      "capability_family": "lineage",
+      "subject": "两条编码复读路径使用一套解析生命周期",
+      "state": "转换前后原件摘要改变但时序摘要相同",
+      "invariant": "压缩表示变动不能损失末拍或位序。",
+      "observable": "复读一致后出件，保留语义摘要",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "convert"
+      ],
+      "source_anchors": [
+        "gatefolia/recode.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/recode.py",
+          "gatefolia/identity.py"
+        ]
+      }
+    },
+    {
+      "id": "recode-4",
+      "task_type": "项目维护",
+      "capability_family": "lineage",
+      "subject": "出件语义等价与字节不同的黄金材料",
+      "state": "转换前后原件摘要改变但时序摘要相同",
+      "invariant": "压缩表示变动不能损失末拍或位序。",
+      "observable": "复读一致后出件，保留语义摘要",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "convert"
+      ],
+      "source_anchors": [
+        "gatefolia/recode.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/recode.py",
+          "gatefolia/identity.py"
+        ]
+      }
+    },
+    {
+      "id": "recode-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "lineage",
+      "subject": "查相同波形但原件不同为何拒收该收条",
+      "state": "转换前后原件摘要改变但时序摘要相同",
+      "invariant": "压缩表示变动不能损失末拍或位序。",
+      "observable": "复读一致后出件，保留语义摘要",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "convert"
+      ],
+      "source_anchors": [
+        "gatefolia/recode.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/recode.py",
+          "gatefolia/identity.py"
+        ]
+      }
+    },
+    {
+      "id": "peak-1",
+      "task_type": "功能开发",
+      "capability_family": "policy_rules",
+      "subject": "可确认瞬时状态的执行回读资格",
+      "state": "齐亮在第 2 拍触发同时开启限制",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/policy.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/policy.py"
+        ]
+      },
+      "extension_seam_id": "peak"
+    },
+    {
+      "id": "peak-2",
+      "task_type": "功能优化",
+      "capability_family": "policy_rules",
+      "subject": "校时误差下的峰值是否必超",
+      "state": "齐亮在第 2 拍触发同时开启限制",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/policy.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/policy.py"
+        ]
+      }
+    },
+    {
+      "id": "peak-3",
+      "task_type": "代码重构",
+      "capability_family": "policy_rules",
+      "subject": "并开责任消费独立整谱对象",
+      "state": "齐亮在第 2 拍触发同时开启限制",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/policy.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/policy.py"
+        ]
+      }
+    },
+    {
+      "id": "peak-4",
+      "task_type": "项目维护",
+      "capability_family": "policy_rules",
+      "subject": "同拍先闭后开的时点解释及范例",
+      "state": "齐亮在第 2 拍触发同时开启限制",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/policy.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/policy.py"
+        ]
+      }
+    },
+    {
+      "id": "peak-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "policy_rules",
+      "subject": "同时开启不合格与字节拒收的隔离",
+      "state": "齐亮在第 2 拍触发同时开启限制",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/policy.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/policy.py"
+        ]
+      }
+    },
+    {
+      "id": "dark-gap-1",
+      "task_type": "功能开发",
+      "capability_family": "time_semantics",
+      "subject": "两个候选接合后的复开安全审核",
+      "state": "贴边复开于第 8 拍表明前段暗隔实测一拍",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/runs.py"
+        ]
+      },
+      "extension_seam_id": "dark-gap"
+    },
+    {
+      "id": "dark-gap-2",
+      "task_type": "功能优化",
+      "capability_family": "time_semantics",
+      "subject": "有误差相关性时的必然暗隔判定",
+      "state": "贴边复开于第 8 拍表明前段暗隔实测一拍",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/runs.py"
+        ]
+      }
+    },
+    {
+      "id": "dark-gap-3",
+      "task_type": "代码重构",
+      "capability_family": "time_semantics",
+      "subject": "复开证据独立于正文字节读法",
+      "state": "贴边复开于第 8 拍表明前段暗隔实测一拍",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/runs.py"
+        ]
+      }
+    },
+    {
+      "id": "dark-gap-4",
+      "task_type": "项目维护",
+      "capability_family": "time_semantics",
+      "subject": "制作尾首相邻与间隔的对照判定材料",
+      "state": "贴边复开于第 8 拍表明前段暗隔实测一拍",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/runs.py"
+        ]
+      }
+    },
+    {
+      "id": "dark-gap-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "time_semantics",
+      "subject": "两个现场收到同谱但准则不同的判定",
+      "state": "贴边复开于第 8 拍表明前段暗隔实测一拍",
+      "invariant": "并开光闸可以同拍切换；暗隔只计算实际闭后复开。",
+      "observable": "量出峰值、短暗隔和时间优先的违规",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "qualify"
+      ],
+      "source_anchors": [
+        "gatefolia/qualification.py",
+        "gatefolia/runs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/qualification.py",
+          "gatefolia/runs.py"
+        ]
+      }
+    },
+    {
+      "id": "atomic-1",
+      "task_type": "功能开发",
+      "capability_family": "batch_transaction",
+      "subject": "多页材料组合后一次确认可交件",
+      "state": "坏件与资格失败分别拒收且无新收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault.py"
+        ]
+      },
+      "extension_seam_id": "atomic"
+    },
+    {
+      "id": "atomic-2",
+      "task_type": "功能优化",
+      "capability_family": "batch_transaction",
+      "subject": "资格不确定时签收不入目录",
+      "state": "坏件与资格失败分别拒收且无新收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault.py"
+        ]
+      }
+    },
+    {
+      "id": "atomic-3",
+      "task_type": "代码重构",
+      "capability_family": "batch_transaction",
+      "subject": "发布保护贯穿整谱解码终态",
+      "state": "坏件与资格失败分别拒收且无新收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault.py"
+        ]
+      }
+    },
+    {
+      "id": "atomic-4",
+      "task_type": "项目维护",
+      "capability_family": "batch_transaction",
+      "subject": "交件兼容检查可证明失败不落库",
+      "state": "坏件与资格失败分别拒收且无新收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault.py"
+        ]
+      }
+    },
+    {
+      "id": "atomic-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "batch_transaction",
+      "subject": "区分工作站已判定但查询未见记录",
+      "state": "坏件与资格失败分别拒收且无新收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault.py"
+        ]
+      }
+    },
+    {
+      "id": "reissue-1",
+      "task_type": "功能开发",
+      "capability_family": "idempotency",
+      "subject": "带分段身份的整份组装交接回单",
+      "state": "同原件同条件重投复用同一张收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault_schema.py"
+        ]
+      },
+      "extension_seam_id": "reissue"
+    },
+    {
+      "id": "reissue-2",
+      "task_type": "功能优化",
+      "capability_family": "idempotency",
+      "subject": "重新检查资格后解释是否应复用回单",
+      "state": "同原件同条件重投复用同一张收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault_schema.py"
+        ]
+      }
+    },
+    {
+      "id": "reissue-3",
+      "task_type": "代码重构",
+      "capability_family": "idempotency",
+      "subject": "同一签收契约隔离存档写入和字段复算",
+      "state": "同原件同条件重投复用同一张收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault_schema.py"
+        ]
+      }
+    },
+    {
+      "id": "reissue-4",
+      "task_type": "项目维护",
+      "capability_family": "idempotency",
+      "subject": "同条件重投和异条件重新交接用例",
+      "state": "同原件同条件重投复用同一张收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault_schema.py"
+        ]
+      }
+    },
+    {
+      "id": "reissue-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "idempotency",
+      "subject": "辨认网络重发和条件变更导致的两张收条",
+      "state": "同原件同条件重投复用同一张收条",
+      "invariant": "规则、原字节和决定须作为一份持久证据。",
+      "observable": "同一事务签发原件和收条，重投得同收条",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/receipts.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/receipts.py",
+          "gatefolia/vault_schema.py"
+        ]
+      }
+    },
+    {
+      "id": "retrieve-1",
+      "task_type": "功能开发",
+      "capability_family": "export_freeze",
+      "subject": "乱序到达的页经完整核对还原源谱",
+      "state": "按已发布摘要取回原字节，未知摘要返回 404",
+      "invariant": "同谱多份原件，可复核身份仍是原字节。",
+      "observable": "返回原件并验证摘要",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "original"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/identity.py"
+        ]
+      },
+      "extension_seam_id": "retrieve"
+    },
+    {
+      "id": "retrieve-2",
+      "task_type": "功能优化",
+      "capability_family": "export_freeze",
+      "subject": "取回同谱异制件时标明原件代别",
+      "state": "按已发布摘要取回原字节，未知摘要返回 404",
+      "invariant": "同谱多份原件，可复核身份仍是原字节。",
+      "observable": "返回原件并验证摘要",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "original"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/identity.py"
+        ]
+      }
+    },
+    {
+      "id": "retrieve-3",
+      "task_type": "代码重构",
+      "capability_family": "export_freeze",
+      "subject": "原件复核与数据载入生命周期分离",
+      "state": "按已发布摘要取回原字节，未知摘要返回 404",
+      "invariant": "同谱多份原件，可复核身份仍是原字节。",
+      "observable": "返回原件并验证摘要",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "original"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/identity.py"
+        ]
+      }
+    },
+    {
+      "id": "retrieve-4",
+      "task_type": "项目维护",
+      "capability_family": "export_freeze",
+      "subject": "接收端对照固化原件字节和标识",
+      "state": "按已发布摘要取回原字节，未知摘要返回 404",
+      "invariant": "同谱多份原件，可复核身份仍是原字节。",
+      "observable": "返回原件并验证摘要",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "original"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/identity.py"
+        ]
+      }
+    },
+    {
+      "id": "retrieve-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "export_freeze",
+      "subject": "解释原件仍存档但交回件匹配失败",
+      "state": "按已发布摘要取回原字节，未知摘要返回 404",
+      "invariant": "同谱多份原件，可复核身份仍是原字节。",
+      "observable": "返回原件并验证摘要",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "original"
+      ],
+      "source_anchors": [
+        "gatefolia/archive.py",
+        "gatefolia/identity.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/archive.py",
+          "gatefolia/identity.py"
+        ]
+      }
+    },
+    {
+      "id": "semantic-index-1",
+      "task_type": "功能开发",
+      "capability_family": "lineage",
+      "subject": "建立跨时钟交接的原观测关联",
+      "state": "同谱的两代原件可分别出现在交接目录",
+      "invariant": "同一时序摘要可对应多份原件与资格。",
+      "observable": "按时序摘要查回该时序不同表示的收条",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/vault_schema.py"
+        ]
+      },
+      "extension_seam_id": "semantic-index"
+    },
+    {
+      "id": "semantic-index-2",
+      "task_type": "功能优化",
+      "capability_family": "lineage",
+      "subject": "用同一目录看见多种闸谱表达",
+      "state": "同谱的两代原件可分别出现在交接目录",
+      "invariant": "同一时序摘要可对应多份原件与资格。",
+      "observable": "按时序摘要查回该时序不同表示的收条",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/vault_schema.py"
+        ]
+      }
+    },
+    {
+      "id": "semantic-index-3",
+      "task_type": "代码重构",
+      "capability_family": "lineage",
+      "subject": "目录与复算采用共享的身份定义",
+      "state": "同谱的两代原件可分别出现在交接目录",
+      "invariant": "同一时序摘要可对应多份原件与资格。",
+      "observable": "按时序摘要查回该时序不同表示的收条",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/vault_schema.py"
+        ]
+      }
+    },
+    {
+      "id": "semantic-index-4",
+      "task_type": "项目维护",
+      "capability_family": "lineage",
+      "subject": "维护不同格式相同语义的发布示例",
+      "state": "同谱的两代原件可分别出现在交接目录",
+      "invariant": "同一时序摘要可对应多份原件与资格。",
+      "observable": "按时序摘要查回该时序不同表示的收条",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/vault_schema.py"
+        ]
+      }
+    },
+    {
+      "id": "semantic-index-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "lineage",
+      "subject": "同语义多原件遇收条匹配冲突的核证",
+      "state": "同谱的两代原件可分别出现在交接目录",
+      "invariant": "同一时序摘要可对应多份原件与资格。",
+      "observable": "按时序摘要查回该时序不同表示的收条",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/vault_schema.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/vault_schema.py"
+        ]
+      }
+    },
+    {
+      "id": "recompute-1",
+      "task_type": "功能开发",
+      "capability_family": "snapshot_consistency",
+      "subject": "回读报告附确定关断与未知的旁证",
+      "state": "交还另一代同谱原件时原收条拒绝复验",
+      "invariant": "时序相等与交回证据相等的强度有别。",
+      "observable": "用外来原件和收条独立复算条件和摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "gatefolia/receipts.py",
+        "gatefolia/workbench.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/receipts.py",
+          "gatefolia/workbench.py"
+        ]
+      },
+      "extension_seam_id": "recompute"
+    },
+    {
+      "id": "recompute-2",
+      "task_type": "功能优化",
+      "capability_family": "snapshot_consistency",
+      "subject": "交回复验可核对规定误差的判断依据",
+      "state": "交还另一代同谱原件时原收条拒绝复验",
+      "invariant": "时序相等与交回证据相等的强度有别。",
+      "observable": "用外来原件和收条独立复算条件和摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "gatefolia/receipts.py",
+        "gatefolia/workbench.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/receipts.py",
+          "gatefolia/workbench.py"
+        ]
+      }
+    },
+    {
+      "id": "recompute-3",
+      "task_type": "代码重构",
+      "capability_family": "snapshot_consistency",
+      "subject": "复算不依赖整段读入调用方",
+      "state": "交还另一代同谱原件时原收条拒绝复验",
+      "invariant": "时序相等与交回证据相等的强度有别。",
+      "observable": "用外来原件和收条独立复算条件和摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "gatefolia/receipts.py",
+        "gatefolia/workbench.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/receipts.py",
+          "gatefolia/workbench.py"
+        ]
+      }
+    },
+    {
+      "id": "recompute-4",
+      "task_type": "项目维护",
+      "capability_family": "snapshot_consistency",
+      "subject": "合作方可脱离浏览器独立复算关键字段",
+      "state": "交还另一代同谱原件时原收条拒绝复验",
+      "invariant": "时序相等与交回证据相等的强度有别。",
+      "observable": "用外来原件和收条独立复算条件和摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "gatefolia/receipts.py",
+        "gatefolia/workbench.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/receipts.py",
+          "gatefolia/workbench.py"
+        ]
+      }
+    },
+    {
+      "id": "recompute-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "snapshot_consistency",
+      "subject": "只替换原件、阈值分别复核故障主张",
+      "state": "交还另一代同谱原件时原收条拒绝复验",
+      "invariant": "时序相等与交回证据相等的强度有别。",
+      "observable": "用外来原件和收条独立复算条件和摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "gatefolia/receipts.py",
+        "gatefolia/workbench.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/receipts.py",
+          "gatefolia/workbench.py"
+        ]
+      }
+    },
+    {
+      "id": "receipt-replay-1",
+      "task_type": "功能开发",
+      "capability_family": "versioning_audit",
+      "subject": "增补页组交还的原件对照凭据",
+      "state": "按主张的收条号核对其完整内容再返回",
+      "invariant": "记录复读要区分存档索引、原件与收条内容身份。",
+      "observable": "返回原记录，能根据固定内容摘要复核",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/receipts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/receipts.py"
+        ]
+      },
+      "extension_seam_id": "receipt-replay"
+    },
+    {
+      "id": "receipt-replay-2",
+      "task_type": "功能优化",
+      "capability_family": "versioning_audit",
+      "subject": "向交接员说明持有收条可适用的谱件",
+      "state": "按主张的收条号核对其完整内容再返回",
+      "invariant": "记录复读要区分存档索引、原件与收条内容身份。",
+      "observable": "返回原记录，能根据固定内容摘要复核",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/receipts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/receipts.py"
+        ]
+      }
+    },
+    {
+      "id": "receipt-replay-3",
+      "task_type": "代码重构",
+      "capability_family": "versioning_audit",
+      "subject": "两种读证据入口共享规范内容核对",
+      "state": "按主张的收条号核对其完整内容再返回",
+      "invariant": "记录复读要区分存档索引、原件与收条内容身份。",
+      "observable": "返回原记录，能根据固定内容摘要复核",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/receipts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/receipts.py"
+        ]
+      }
+    },
+    {
+      "id": "receipt-replay-4",
+      "task_type": "项目维护",
+      "capability_family": "versioning_audit",
+      "subject": "规范收条字段及版本对照交付样张",
+      "state": "按主张的收条号核对其完整内容再返回",
+      "invariant": "记录复读要区分存档索引、原件与收条内容身份。",
+      "observable": "返回原记录，能根据固定内容摘要复核",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/receipts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/receipts.py"
+        ]
+      }
+    },
+    {
+      "id": "receipt-replay-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "versioning_audit",
+      "subject": "通过收条内容分辨取错收据还是载入坏字节",
+      "state": "按主张的收条号核对其完整内容再返回",
+      "invariant": "记录复读要区分存档索引、原件与收条内容身份。",
+      "observable": "返回原记录，能根据固定内容摘要复核",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gatefolia/register.py",
+        "gatefolia/receipts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gatefolia/register.py",
+          "gatefolia/receipts.py"
+        ]
+      }
+    }
+  ]
+}

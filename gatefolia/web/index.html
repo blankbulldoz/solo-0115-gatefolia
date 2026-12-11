@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>光闸谱 · 时序交接</title>
+  <link rel="stylesheet" href="/desk/workbench.css">
+  <link rel="stylesheet" href="/desk/scope.css">
+  <script type="module" src="/desk/desk.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <a class="wordmark" href="/">光闸谱</a>
+  <nav aria-label="工位"><a href="#scope">时序复核</a><a href="#handover">交接记录</a></nav>
+</header>
+<main>
+  <section id="scope" aria-labelledby="scope-title">
+    <div class="title-line"><h1 id="scope-title">时序复核</h1><p id="current-name">正在打开梯脉样件</p></div>
+    <div class="desk-grid">
+      <div class="workspace">
+        <div class="scope-header"><div><h2>开闸时轴</h2><p id="clock-label">等待谱件</p></div><div class="legend"><span></span>开启</div></div>
+        <canvas id="plot" height="256" aria-label="开闸时序。每个闸位的开区间见下方明细。"></canvas>
+        <div class="scope-footer">
+          <form id="window-form" class="inline"><label>起拍<input name="start" type="number" min="0" value="0" required></label><label>止拍<input name="end" type="number" min="1" value="29" required></label><button>读窗口</button></form>
+          <details><summary>开区间明细</summary><ul id="interval-summary"></ul></details>
+        </div>
+        <p class="notice" id="scope-result" role="status"></p>
+      </div>
+      <div class="instrument">
+        <section aria-labelledby="intake-title">
+          <h2 id="intake-title">谱件收件</h2>
+          <form id="sample-form">
+            <div class="two"><label>样件<select name="name"><option value="ladder">梯脉</option><option value="together">齐亮</option><option value="close-return">贴边复开</option></select></label>
+            <label>表示<select name="version"><option value="1">边沿表</option><option value="2">位平面</option></select></label></div>
+            <label>样件工况<select name="fault"><option value="none">完整谱件</option><option value="short">附件截断</option><option value="bad-crc">校验不符</option><option value="inner">内层边界故障</option></select></label>
+            <button>打开样件</button>
+          </form>
+          <form id="intake-form" class="upload"><label>导入谱件<input name="file" type="file" required></label><button>查验</button></form>
+          <a id="download-current" hidden>下载当前原件</a>
+          <p class="notice" id="intake-result" role="status"></p>
+        </section>
+        <section aria-labelledby="rule-title">
+          <h2 id="rule-title">签收条件</h2>
+          <form id="rule-form">
+            <div class="two"><label>同时开启上限<input name="parallel" type="number" min="1" max="8" value="2" required></label><label>最短暗隔<input name="dark" type="number" min="0" value="3" required></label></div>
+            <div class="buttons"><button value="qualification">核验资格</button><button value="publish" class="accent">签收</button></div>
+          </form>
+          <p class="notice" id="policy-result" role="status"></p>
+        </section>
+      </div>
+    </div>
+    <div class="ribbon">
+      <section><h2>同拍对读</h2><form id="compare-form" class="inline"><label>对照谱件<input name="file" type="file" required></label><button>比对</button></form><p class="notice" id="compare-result" role="status"></p></section>
+      <section><h2>转换表示</h2><form id="convert-form" class="inline"><label>成品格式<select name="version"><option value="2">位平面</option><option value="1">边沿表</option></select></label><button>复读并下载</button></form><p class="notice" id="convert-result" role="status"></p></section>
+    </div>
+  </section>
+  <section id="handover" aria-labelledby="handover-title">
+    <div class="title-line"><h2 id="handover-title">交接记录</h2><form id="register-form" class="inline"><label>按时序摘要查找<input name="wave_id" maxlength="64" placeholder="留空查看最近交接"></label><button>刷新</button></form></div>
+    <p class="notice" id="register-result" role="status"></p>
+    <div class="table-wrap"><table><thead><tr><th scope="col">收条</th><th scope="col">表示</th><th scope="col">时序摘要</th><th scope="col">放行条件</th><th scope="col">原件</th></tr></thead><tbody id="register-rows"></tbody></table></div>
+    <section class="verify"><h2>复验交回件</h2><form id="verify-form" class="inline"><label>对应原件<input name="file" type="file" required></label><label>收条<input name="receipt" type="file" accept="application/json,.json" required></label><button>复算收条</button></form><p class="notice" id="verify-result" role="status"></p></section>
+  </section>
+</main>
+</body>
+</html>
