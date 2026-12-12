@@ -30,6 +30,13 @@ def integer(container, key, label):
     return value
 
 
+def fraction(container, key, label):
+    value = container.get(key)
+    if type(value) not in (int, float) or isinstance(value, bool) or not 0.0 <= float(value) <= 1.0:
+        raise Rejected("fraction", f"{label}须为 0 至 1 之间的小数")
+    return float(value)
+
+
 def policy(container):
     return Policy(integer(container, "parallel", "同时开启数"), integer(container, "dark", "最短暗隔"))
 

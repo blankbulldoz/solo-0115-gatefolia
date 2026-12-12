@@ -34,6 +34,10 @@ button:disabled { cursor: wait; opacity: .55; }
 .upload { border-top: 1px solid var(--line); padding-top: 9px; }
 .upload label { flex: 1; }
 .ribbon { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0 32px; }
+.align-panel { border: 1px solid var(--line); border-radius: 6px; background: var(--white); padding: 16px 18px; margin: 0 0 32px; }
+.align-panel .hint { color: var(--muted); font-size: .86rem; margin: 6px 0 4px; }
+.align-panel form { grid-template-columns: 1fr; }
+#align-rows tr[data-muted] td { color: var(--muted); background: #f4f6f2; }
 .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: white; margin: 10px 0 16px; }
 table { width: 100%; min-width: 550px; border-collapse: collapse; }
 th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 12px; }

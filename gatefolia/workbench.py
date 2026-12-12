@@ -1,4 +1,4 @@
-from . import archive, codec, comparison, contracts, recode, receipts, window
+from . import alignment, archive, codec, comparison, contracts, recode, receipts, window
 from .faults import Rejected
 from .qualification import qualify
 
@@ -19,6 +19,16 @@ def compare(vault, data):
     right = codec.decode(contracts.packet(data.get("reference")))
     return {"packet_id": left.packet_id, "reference_id": right.packet_id,
             **comparison.compare(left.program, right.program)}
+
+
+def align(vault, data):
+    left = codec.decode(contracts.packet(data.get("packet")))
+    right = codec.decode(contracts.packet(data.get("reference")))
+    span = contracts.integer(data, "span", "偏移搜索半径")
+    tolerance = contracts.fraction(data, "tolerance", "异拍比例容差")
+    triggers = data.get("triggers")
+    return {"packet_id": left.packet_id, "reference_id": right.packet_id,
+            **alignment.align(left.program, right.program, span, tolerance, triggers)}
 
 
 def convert(vault, data):
@@ -45,5 +55,6 @@ def verify(vault, data):
     return receipts.validate(accepted, record)
 
 
-ACTIONS = {"intake": intake, "scope": scope, "compare": compare, "convert": convert,
-           "qualification": qualification, "publish": publish, "verify": verify}
+ACTIONS = {"intake": intake, "scope": scope, "compare": compare, "align": align,
+           "convert": convert, "qualification": qualification, "publish": publish,
+           "verify": verify}

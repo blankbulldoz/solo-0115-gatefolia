@@ -29,6 +29,14 @@
       "command": "python3 -m gatefolia.rehearsal compare"
     },
     {
+      "workflow_id": "align",
+      "command": "python3 -m gatefolia.rehearsal align"
+    },
+    {
+      "workflow_id": "benchmark",
+      "command": "python3 -m gatefolia.rehearsal benchmark"
+    },
+    {
       "workflow_id": "convert",
       "command": "python3 -m gatefolia.rehearsal convert"
     },

@@ -84,5 +84,50 @@ handle("convert-form", "convert-result", async data => {
   note("convert-result", `复读一致 · ${representation(result.version)} · ${result.body_bytes} 字节正文`);
 });
 
+function parseTriggers(text) {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  return trimmed.split(/[，,]/).map(piece => {
+    const pair = piece.split(":").map(part => part.trim());
+    if (pair.length !== 2 || pair.some(part => !/^\d+$/.test(part))) {
+      throw new Error("触发观察须写作 拍号:掩码，多条用逗号分隔");
+    }
+    return { tick: Number(pair[0]), mask: Number(pair[1]) };
+  });
+}
+
+handle("align-form", "align-result", async data => {
+  const active = selected();
+  const triggers = parseTriggers(data.get("triggers") ?? "");
+  const result = await post("align", {
+    packet: active.packet,
+    reference: await toPacket(data.get("file")),
+    span: Number(data.get("span")),
+    tolerance: Number(data.get("tolerance")),
+    triggers,
+  });
+  if (active !== current) return;
+  const table = find("align-table");
+  const rows = find("align-rows");
+  rows.textContent = "";
+  for (const candidate of result.candidates) {
+    const tr = document.createElement("tr");
+    const first = candidate.first ? `第 ${candidate.first.tick} 拍（${candidate.first.reference}→${candidate.first.received}）` : "无";
+    for (const cell of [candidate.shift, candidate.overlap, candidate.changed_ticks,
+                        candidate.ratio.toFixed(4), first, candidate.viable ? "是" : "否"]) {
+      const td = document.createElement("td");
+      td.textContent = cell;
+      tr.append(td);
+    }
+    if (!candidate.viable) tr.dataset.muted = "true";
+    rows.append(tr);
+  }
+  table.hidden = false;
+  const confirmed = result.confirmed_shift === null
+    ? `保留 ${result.viable_count} 个可成立偏移，未确认（触发落在未观察区或仍有并列）`
+    : `确认偏移 ${result.confirmed_shift} 拍`;
+  note("align-result", `${result.candidate_count} 个偏移 · ${confirmed}`);
+});
+
 loadSample("ladder", 1, "none", "梯脉样件");
 refresh().catch(error => note("register-result", error.message, true));

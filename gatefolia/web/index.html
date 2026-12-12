@@ -53,6 +53,17 @@
       <section><h2>同拍对读</h2><form id="compare-form" class="inline"><label>对照谱件<input name="file" type="file" required></label><button>比对</button></form><p class="notice" id="compare-result" role="status"></p></section>
       <section><h2>转换表示</h2><form id="convert-form" class="inline"><label>成品格式<select name="version"><option value="2">位平面</option><option value="1">边沿表</option></select></label><button>复读并下载</button></form><p class="notice" id="convert-result" role="status"></p></section>
     </div>
+    <section class="align-panel" aria-labelledby="align-title">
+      <h2 id="align-title">异拍对读</h2>
+      <p class="hint">两份重复脉冲谱节拍相同、起点相差若干拍时，按公共区异拍比例枚举可成立偏移；独立触发观察落在两件都看过的区间才能排除伪并列，落在空尾的记录只保留不确认。</p>
+      <form id="align-form">
+        <div class="two"><label>对照谱件<input name="file" type="file" required></label><label>搜索半径<input name="span" type="number" min="1" max="1024" value="24" required></label></div>
+        <div class="two"><label>异拍容差<input name="tolerance" type="number" min="0" max="1" step="0.01" value="0.10" required></label><label>触发观察（拍号:掩码，逗号分隔，可留空）<input name="triggers" placeholder="16:255，199:255"></label></div>
+        <button>枚举偏移</button>
+      </form>
+      <p class="notice" id="align-result" role="status"></p>
+      <div class="table-wrap"><table hidden id="align-table"><thead><tr><th scope="col">偏移</th><th scope="col">公共区拍数</th><th scope="col">异拍</th><th scope="col">异拍比例</th><th scope="col">首差</th><th scope="col">可成立</th></tr></thead><tbody id="align-rows"></tbody></table></div>
+    </section>
   </section>
   <section id="handover" aria-labelledby="handover-title">
     <div class="title-line"><h2 id="handover-title">交接记录</h2><form id="register-form" class="inline"><label>按时序摘要查找<input name="wave_id" maxlength="64" placeholder="留空查看最近交接"></label><button>刷新</button></form></div>
