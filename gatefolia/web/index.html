@@ -30,7 +30,7 @@
         <section aria-labelledby="intake-title">
           <h2 id="intake-title">谱件收件</h2>
           <form id="sample-form">
-            <div class="two"><label>样件<select name="name"><option value="ladder">梯脉</option><option value="together">齐亮</option><option value="close-return">贴边复开</option></select></label>
+            <div class="two"><label>样件<select name="name"><option value="ladder">梯脉</option><option value="together">齐亮</option><option value="close-return">贴边复开</option><option value="abut">相邻接续</option><option value="overlap">确定重叠</option><option value="threshold">门槛启闭</option><option value="brim">贴边延伸</option></select></label>
             <label>表示<select name="version"><option value="1">边沿表</option><option value="2">位平面</option></select></label></div>
             <label>样件工况<select name="fault"><option value="none">完整谱件</option><option value="short">附件截断</option><option value="bad-crc">校验不符</option><option value="inner">内层边界故障</option></select></label>
             <button>打开样件</button>
@@ -43,9 +43,11 @@
           <h2 id="rule-title">签收条件</h2>
           <form id="rule-form">
             <div class="two"><label>同时开启上限<input name="parallel" type="number" min="1" max="8" value="2" required></label><label>最短暗隔<input name="dark" type="number" min="0" value="3" required></label></div>
+            <label>复放偏移（留空枚举全部组合）<input name="offsets" placeholder="如 -1,0,0,1" pattern="-1|0|1(\s*,\s*(-1|0|1))*"></label>
             <div class="buttons"><button value="qualification">核验资格</button><button value="publish" class="accent">签收</button></div>
           </form>
           <p class="notice" id="policy-result" role="status"></p>
+          <div id="phase-detail" class="phase-detail" hidden></div>
         </section>
       </div>
     </div>

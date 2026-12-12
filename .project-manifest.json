@@ -68,9 +68,10 @@
     },
     {
       "id": "admission",
-      "purpose": "计算并开限值和复开暗隔的资格决定",
+      "purpose": "枚举逐路偏移组合并开限值和复开暗隔的资格决定",
       "paths": [
         "gatefolia/policy.py",
+        "gatefolia/phase.py",
         "gatefolia/qualification.py"
       ]
     },
@@ -210,11 +211,11 @@
         "admission",
         "service"
       ],
-      "success": "量出峰值、短暗隔和时间优先的违规",
+      "success": "对全部偏移组合给出可签收、待复验或必违规及触发拍位",
       "failure": "违规时有可定位的判断",
       "steps": [
         "由 POST qualification 处理来件或证据查询",
-        "量出峰值、短暗隔和时间优先的违规"
+        "枚举逐路偏移组合并交出触发结论的偏移与实际拍位"
       ],
       "verification": "python3 -m gatefolia.rehearsal qualify"
     },

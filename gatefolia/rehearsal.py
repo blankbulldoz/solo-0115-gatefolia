@@ -54,24 +54,71 @@ def run(visit, name):
         check(packet(made["packet"]) == second and packet(reverse["packet"]) == first, "两代成品复读不符")
         return {"wire_bytes": [len(first), len(second)], "round_trip_equal": True}
     if name == "qualify":
-        results = []
-        for sample in ("ladder", "together", "close-return"):
-            entry = {"packet": binary(visit.get(f"sample/{sample}?version=2")), "parallel": 1, "dark": 2}
+        cases = (
+            ("ladder", 2, 2, "signable"),
+            ("ladder", 1, 2, "pending"),
+            ("together", 1, 2, "must-violate"),
+            ("abut", 1, 2, "pending"),
+            ("overlap", 1, 2, "must-violate"),
+            ("threshold", 1, 3, "signable"),
+            ("threshold", 1, 4, "must-violate"),
+            ("brim", 1, 2, "signable"),
+        )
+        outcomes = []
+        for sample, parallel, dark, expected in cases:
+            entry = {"packet": binary(visit.get(f"sample/{sample}?version=2")),
+                     "parallel": parallel, "dark": dark}
             result = visit.post("qualification", entry)
-            results.append((result["passed"], result["first"]))
-        check([x[0] for x in results] == [True, False, False], "资格判定有误")
-        return {"outcomes": results}
-    condition = {"parallel": 1, "dark": 2}
+            verdict = result["qualification"]
+            check(verdict["verdict"] == expected, f"{sample} 结论应为 {expected}")
+            outcome = {"sample": sample, "verdict": verdict["verdict"],
+                       "counts": verdict["counts"]}
+            if verdict["verdict"] == "pending":
+                replayed = []
+                for witness in verdict["witnesses"]:
+                    replay = visit.post("qualification", {**entry, "offsets": witness["offsets"]})
+                    check(replay["mode"] == "replay"
+                          and replay["qualification"]["passed"] == (witness["kind"] == "pass"),
+                          f"{sample} 待复验例子重放不符")
+                    replayed.append({"kind": witness["kind"], "offsets": witness["offsets"],
+                                     "passed": replay["qualification"]["passed"],
+                                     "first": replay["qualification"]["first"]})
+                outcome["replayed"] = replayed
+            if verdict["verdict"] == "must-violate":
+                coverage = verdict["coverage"]
+                check(coverage["complete"] and coverage["counts"]["violating"] == verdict["combinations"]
+                      and len(coverage["examples"]) == 2, "必违规覆盖范围不完整")
+                collected = []
+                for example in coverage["examples"]:
+                    replay = visit.post("qualification", {**entry, "offsets": example["offsets"]})
+                    got = replay["qualification"]
+                    check(replay["mode"] == "replay" and not got["passed"] and got["first"]["tick"] == example["tick"],
+                          "必违规例子重放不符")
+                    collected.append({"offsets": example["offsets"], "tick": example["tick"],
+                                      "rule": example["rule"], "lanes": got["first"].get("lanes")})
+                lo, hi = coverage["first_violation_ticks"]
+                check(all(lo <= item["tick"] <= hi for item in collected), "例子超出结论覆盖的拍位")
+                outcome["coverage"] = {"combinations": coverage["combinations"],
+                                       "digest": coverage["digest"][:16],
+                                       "first_violation_ticks": coverage["first_violation_ticks"],
+                                       "examples": collected}
+            if verdict["extensions"]:
+                outcome["extensions"] = verdict["extensions"]
+            outcomes.append(outcome)
+        return {"outcomes": outcomes}
+    condition = {"parallel": 2, "dark": 3}
     record = visit.post("publish", {**a, **condition})
     if name == "publish":
         again = visit.post("publish", {**a, **condition})
         bad = binary(visit.get("sample/ladder?version=2&fault=inner"))
         refused, _ = visit.request("publish", {"packet": bad, **condition})
-        incompatible = binary(visit.get("sample/together?version=2"))
+        incompatible = binary(visit.get("sample/close-return?version=2"))
         rejected, _ = visit.request("publish", {"packet": incompatible, **condition})
         rows = visit.get("register")["receipts"]
         check(again == record and refused == 400 and rejected == 422 and len(rows) == 1, "原子签收边界有误")
-        return {"one_receipt": len(rows), "invalid_packet": refused, "unqualified": rejected}
+        check(record["phase"]["verdict"] == "signable" and record["schema"] == 2, "收条未记录偏移结论")
+        return {"one_receipt": len(rows), "invalid_packet": refused, "unqualified": rejected,
+                "phase": record["phase"]["verdict"], "schema": record["schema"]}
     if name == "original":
         saved = visit.get("original/" + record["packet_id"])
         status, _ = visit.request("original/" + "0" * 64)
@@ -87,7 +134,11 @@ def run(visit, name):
         passed = visit.post("verify", {**a, "receipt": record})
         status, reason = visit.request("verify", {**b, "receipt": record})
         check(passed["verified"] and status == 422, "交回件身份边界不符")
-        return {"verified": passed["verified"], "equal_wave_other_packet": reason["error"]["code"]}
+        replay = visit.post("qualification", {**a, **condition, "offsets": record["phase"]["witness"]["offsets"]})
+        check(replay["qualification"]["passed"], "收条记录的偏移组合不能独立复算")
+        return {"verified": passed["verified"], "phase": passed["phase"],
+                "witness_offsets": record["phase"]["witness"]["offsets"],
+                "equal_wave_other_packet": reason["error"]["code"]}
     if name == "receipt":
         read = visit.get("receipt/" + record["receipt_id"])
         status, _ = visit.request("receipt/" + "0" * 64)

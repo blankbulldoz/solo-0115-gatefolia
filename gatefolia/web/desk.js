@@ -56,17 +56,77 @@ handle("window-form", "scope-result", async data => {
   renderWindow(view);
   note("scope-result", `显示第 ${view.start} 拍至第 ${view.end} 拍前`);
 });
+function offsetList(text, lanes) {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const values = trimmed.split(",").map(item => Number(item.trim()));
+  if (values.length !== lanes) throw new Error(`偏移须按 ${lanes} 路逐路给出，可用逗号分隔 -1、0、1`);
+  return values;
+}
+
+function verdictLine(result) {
+  const { label, counts, reference, coverage, extensions } = result;
+  const referenceText = reference.first
+    ? `准时谱第 ${reference.first.tick} 拍${reference.first.rule === "parallel" ? "超出并开限值" : `闸 ${reference.first.lane} 暗隔不足`}`
+    : `准时谱通过 · 峰值 ${reference.peak_parallel} 路 · 最短暗隔 ${reference.minimum_dark === null ? "无复开" : `${reference.minimum_dark} 拍`}`;
+  const parts = [`${label} · ${referenceText}`, `${counts.passing} 个组合通过／${counts.violating} 个违规`];
+  if (coverage.first_violation_ticks) parts.push(`首违规拍位覆盖 ${coverage.first_violation_ticks[0]}–${coverage.first_violation_ticks[1]}`);
+  if (extensions.length) parts.push(`${extensions.length} 段开启延伸出谱`);
+  return parts.join(" · ");
+}
+
+function phaseTable(result) {
+  const body = find("phase-detail");
+  body.replaceChildren();
+  if (!result.witnesses?.length && !result.coverage.examples) { body.hidden = true; return; }
+  const rows = (result.witnesses || []).map(item => [item.kind === "pass" ? "通过" : "违规", item]);
+  if (result.coverage.examples) for (const item of result.coverage.examples) rows.push(["违规", item]);
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>例子</th><th>逐路偏移</th><th>实际首违规</th><th>复算</th></tr></thead>";
+  const tbody = table.createTBody();
+  for (const [kind, item] of rows) {
+    const row = tbody.insertRow();
+    row.insertCell().textContent = kind;
+    row.insertCell().textContent = `[${item.offsets.join(", ")}]`;
+    const first = item.first;
+    const detail = first
+      ? (first.rule === "parallel"
+          ? `第 ${first.tick} 拍 · 并开 ${first.observed ?? first.lanes?.length ?? "?"} 路`
+          : `第 ${first.tick} 拍 · 闸 ${first.lane} 暗隔 ${first.observed ?? ""}`)
+      : "无违规";
+    row.insertCell().textContent = detail;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "复放";
+    button.addEventListener("click", () => {
+      find("rule-form").elements.offsets.value = item.offsets.join(",");
+    });
+    row.insertCell().append(button);
+  }
+  body.append(table);
+  body.hidden = false;
+}
+
 handle("rule-form", "policy-result", async (data, submitter) => {
   const reference = selected();
   const action = submitter?.value || "qualification";
-  const result = await post(action, { packet: reference.packet, parallel: Number(data.get("parallel")), dark: Number(data.get("dark")) });
+  const offsets = offsetList(data.get("offsets"), reference.summary.lanes);
+  const entry = { packet: reference.packet, parallel: Number(data.get("parallel")), dark: Number(data.get("dark")),
+                  ...(offsets ? { offsets } : {}) };
+  const result = await post(action, entry);
   if (action === "publish") {
     if (reference === current) note("policy-result", `已签收 · ${result.receipt_id.slice(0, 12)}`);
     await refresh(find("register-form").elements.wave_id.value.trim()).catch(error => note("register-result", error.message, true));
   } else if (reference === current) {
-    const dark = result.minimum_dark === null ? "无复开" : `${result.minimum_dark} 拍`;
-    const failure = result.first ? `第 ${result.first.tick} 拍${result.first.rule === "parallel" ? "超出并开限值" : `闸 ${result.first.lane} 暗隔不足`}` : "资格通过";
-    note("policy-result", `${failure} · 峰值 ${result.peak_parallel} 路 · 最短暗隔 ${dark}`, !result.passed);
+    const judged = result.qualification;
+    if (result.mode === "replay") {
+      const first = judged.first;
+      note("policy-result", `复放偏移 [${judged.offsets.join(", ")}] · ${judged.passed ? "通过" : `第 ${first.tick} 拍${first.rule === "parallel" ? "超出并开限值" : `闸 ${first.lane} 暗隔不足`}`} · 峰值 ${judged.peak_parallel} 路`);
+      find("phase-detail").hidden = true;
+    } else {
+      note("policy-result", verdictLine(judged), judged.verdict !== "signable");
+      phaseTable(judged);
+    }
   }
 });
 handle("compare-form", "compare-result", async data => {

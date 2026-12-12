@@ -41,3 +41,7 @@ th { font-size: .83rem; color: var(--muted); background: #eaf0e9; }
 tbody tr:last-child td { border: 0; }
 @media (max-width: 870px) { .desk-grid { grid-template-columns: 1fr; } .instrument { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { main { padding-inline: 12px; } .instrument, .ribbon { grid-template-columns: 1fr; } .masthead { padding-inline: 12px; } }
+
+.phase-detail { margin-top: 8px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: white; }
+.phase-detail table { min-width: 420px; font-size: .84rem; }
+.phase-detail button { padding: 2px 8px; }

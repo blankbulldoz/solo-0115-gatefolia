@@ -30,7 +30,10 @@ def convert(vault, data):
 def qualification(vault, data):
     accepted = codec.decode(contracts.packet(data.get("packet")))
     rules = contracts.policy(data)
-    return {"packet_id": accepted.packet_id, "policy": rules.view(), **qualify(accepted.program, rules)}
+    offsets = data.get("offsets")
+    return {"packet_id": accepted.packet_id, "policy": rules.view(),
+            "mode": "replay" if offsets is not None else "index",
+            "qualification": qualify(accepted.program, rules, offsets)}
 
 
 def publish(vault, data):
