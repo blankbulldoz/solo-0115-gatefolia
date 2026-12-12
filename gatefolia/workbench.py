@@ -1,4 +1,4 @@
-from . import archive, codec, comparison, contracts, recode, receipts, window
+from . import archive, codec, comparison, contracts, readbacks, recode, receipts, window
 from .faults import Rejected
 from .qualification import qualify
 
@@ -45,5 +45,23 @@ def verify(vault, data):
     return receipts.validate(accepted, record)
 
 
+def readback(vault, data):
+    plan = codec.decode(contracts.packet(data.get("packet")))
+    return readbacks.record(vault, plan, contracts.readback_name(data),
+                            contracts.segments(data), contracts.revision(data))
+
+
+def readback_signoff(vault, data):
+    return readbacks.signoff(vault, contracts.packet(data.get("packet")), contracts.policy(data),
+                             contracts.readback_name(data), contracts.revision(data))
+
+
+def readback_replay(vault, data):
+    plan = codec.decode(contracts.packet(data.get("packet")))
+    return readbacks.replay(vault, plan, contracts.readback_name(data), contracts.revision(data))
+
+
 ACTIONS = {"intake": intake, "scope": scope, "compare": compare, "convert": convert,
-           "qualification": qualification, "publish": publish, "verify": verify}
+           "qualification": qualification, "publish": publish, "verify": verify,
+           "readback": readback, "readback-signoff": readback_signoff,
+           "readback-replay": readback_replay}

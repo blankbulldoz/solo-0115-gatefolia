@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/desk/workbench.css">
   <link rel="stylesheet" href="/desk/scope.css">
   <script type="module" src="/desk/desk.js"></script>
+  <script type="module" src="/desk/readback.js"></script>
 </head>
 <body>
 <header class="masthead">
@@ -49,6 +50,45 @@
         </section>
       </div>
     </div>
+    <section id="readback" aria-labelledby="readback-title" class="readback">
+      <div class="title-line"><h2 id="readback-title">分段回读对读台</h2><p id="readback-sources">尚未提交回读</p></div>
+      <div class="readback-grid">
+        <div class="workspace">
+          <div class="scope-header"><div><h2>三态图</h2><p>吻合 / 确定偏离 / 仍待核；相反观测单列</p></div>
+            <div class="legend states"><span class="agree"></span>吻合<span class="pending"></span>待核<span class="deviation"></span>偏离<span class="conflict"></span>相反</div></div>
+          <canvas id="readback-map" height="220" aria-label="分段回读三态图。每行一路光闸，横轴为原始拍号。"></canvas>
+          <details class="readback-rows"><summary>每路首差、首缺与相反证据</summary><ul id="readback-rows"></ul></details>
+          <p class="notice" id="readback-result" role="status"></p>
+        </div>
+        <div class="instrument">
+          <section aria-labelledby="readback-sheet-title">
+            <h2 id="readback-sheet-title">回读单</h2>
+            <form id="readback-form">
+              <label>首轮回读<select name="sheet"><option value="campaign">完整两轮（32 段交错，8 路 × 65,536 拍）</option><option value="disputed">相反观测（同组两种极性）</option></select></label>
+              <button>接入并出结论</button>
+            </form>
+            <form id="readback-supplement-form">
+              <label>补采单<select name="supplement"><option value="replacement">明确替换那次读数</option><option value="late">无关的迟到片段</option></select></label>
+              <button>接收补采</button>
+            </form>
+          </section>
+          <section aria-labelledby="readback-replay-title">
+            <h2 id="readback-replay-title">旧结论重走</h2>
+            <form id="readback-replay-form">
+              <label>结论版本<input name="revision" type="number" min="1" value="1" required></label>
+              <button>用原片段复算</button>
+            </form>
+          </section>
+          <section aria-labelledby="readback-signoff-title">
+            <h2 id="readback-signoff-title">按回读签收</h2>
+            <form id="readback-signoff-form">
+              <div class="two"><label>同时开启上限<input name="parallel" type="number" min="1" max="8" value="2" required></label><label>最短暗隔<input name="dark" type="number" min="0" value="3" required></label></div>
+              <button class="accent">签收</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </section>
     <div class="ribbon">
       <section><h2>同拍对读</h2><form id="compare-form" class="inline"><label>对照谱件<input name="file" type="file" required></label><button>比对</button></form><p class="notice" id="compare-result" role="status"></p></section>
       <section><h2>转换表示</h2><form id="convert-form" class="inline"><label>成品格式<select name="version"><option value="2">位平面</option><option value="1">边沿表</option></select></label><button>复读并下载</button></form><p class="notice" id="convert-result" role="status"></p></section>

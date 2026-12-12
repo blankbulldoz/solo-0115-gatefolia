@@ -4,13 +4,16 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from time import perf_counter
 
+from . import readback_samples
 from .contracts import binary, packet
 from .server import Desk
 from .vault import Vault
 from .visit import Visit
 
-WORKFLOWS = ("issue", "intake", "scope", "compare", "convert", "qualify", "publish", "original", "register", "verify", "receipt")
+WORKFLOWS = ("issue", "intake", "scope", "compare", "convert", "qualify", "publish", "original",
+             "register", "verify", "receipt", "readback")
 
 
 def check(holds, label):
@@ -88,12 +91,75 @@ def run(visit, name):
         status, reason = visit.request("verify", {**b, "receipt": record})
         check(passed["verified"] and status == 422, "交回件身份边界不符")
         return {"verified": passed["verified"], "equal_wave_other_packet": reason["error"]["code"]}
+    if name == "readback":
+        return readback(visit)
     if name == "receipt":
         read = visit.get("receipt/" + record["receipt_id"])
         status, _ = visit.request("receipt/" + "0" * 64)
         check(read == record and status == 404, "收条读取不符")
         return {"receipt": read["receipt_id"][:12], "missing": status}
     raise ValueError(name)
+
+
+def readback(visit):
+    sheet = visit.get("readback-sample/campaign")
+    plan = sheet["packet"]
+    started = perf_counter()
+    first = visit.post("readback", {"packet": plan, "readback": "campaign", "segments": sheet["segments"]})
+    elapsed = round((perf_counter() - started) * 1000, 1)
+    check(first["signoff"]["eligible"], "干净回读应可签收")
+    check(first["signoff"]["totals"]["cells"] == 8 * 65_536, "覆盖格数不符")
+    check(all(row["agreed"] == 65_536 for row in first["lanes_detail"]), "每路应全部吻合")
+
+    disputed = visit.get("readback-sample/disputed")
+    conflict = visit.post("readback", {"packet": plan, "readback": "dispute",
+                                       "segments": disputed["segments"]})
+    lane, tick = readback_samples.CONFLICT_AT
+    row = conflict["lanes_detail"][lane]
+    check(conflict["signoff"]["reasons"] == ["conflict"] and row["first_conflict"]["tick"] == tick,
+          "相反观测未落到首差格")
+    readings = sorted(item["reading"] for item in row["first_conflict"]["observations"])
+    check(readings == ["r0", "r1"], "冲突应同时指到两份来源")
+
+    late = visit.post("readback", {"packet": plan, "readback": "dispute", "revision": 1,
+                                   "segments": visit.get("readback-sample/late")["segments"]})
+    check(late["signoff"]["reasons"] == ["conflict"] and not late["replaced"],
+          "无关迟到片段不应解除冲突")
+
+    fixed = visit.post("readback", {"packet": plan, "readback": "dispute", "revision": 1,
+                                    "segments": visit.get("readback-sample/replacement")["segments"]})
+    check(fixed["replaced"] == ["r0"], "替换单应明确替换旧读数")
+    check(fixed["signoff"]["reasons"] == ["coverage_incomplete"], "漏读的零应留在待核格")
+    lane, low, high = readback_samples.GAP_AT
+    pending = fixed["lanes_detail"][lane]["first_pending"]
+    check(pending["tick"] == low and pending["range"] == [low, high], "首缺位置不符")
+    check(pending["before"]["reading"] == "r0b" and pending["after"]["reading"] == "r0b",
+          "首缺旁证应指到相邻片段")
+
+    old = visit.post("readback-replay", {"packet": plan, "readback": "dispute", "revision": 1})
+    check(old["matched"] and old["replayed_signoff"]["reasons"] == ["conflict"],
+          "旧结论不能按原片段重走")
+    new = visit.post("readback-replay", {"packet": plan, "readback": "dispute", "revision": 3})
+    check(new["matched"] and new["replayed_signoff"]["reasons"] == ["coverage_incomplete"],
+          "新结论不能按原片段重走")
+
+    null = {"reading": "x", "source": "采集机丙", "start": 0, "ticks": 8,
+            "state": "", "valid": ""}
+    bad = visit.post("readback", {"packet": plan, "readback": "partial",
+                                  "segments": [null, *sheet["segments"][:1]]})
+    check([item["code"] for item in bad["rejected"]] == ["segment_plane"]
+          and bad["signoff"]["totals"]["agreed"] == sheet["segments"][0]["ticks"] * 8,
+          "无效片段影响了已过关范围")
+
+    status, reason = visit.request("readback-signoff", {"packet": plan, "readback": "dispute",
+                                                       "revision": 1, "parallel": 8, "dark": 0})
+    check(status == 422 and reason["error"]["code"] == "readback_unresolved", "待核结论不得签收")
+    issued = visit.post("readback-signoff", {"packet": plan, "readback": "campaign",
+                                             "parallel": 8, "dark": 0})
+    return {"elapsed_ms": elapsed, "server_ms": first["elapsed_ms"],
+            "cells": first["signoff"]["totals"]["cells"], "conflict": row["first_conflict"]["tick"],
+            "pending": pending["range"], "replacement": fixed["replaced"],
+            "receipt": issued["receipt"]["receipt_id"][:12]}
 
 
 def main():

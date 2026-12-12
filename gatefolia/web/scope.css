@@ -13,3 +13,16 @@
 #interval-summary { margin: 5px 0; max-height: 170px; overflow: auto; overflow-wrap: anywhere; padding-left: 20px; }
 .workspace .notice { color: #bfcecc; padding: 0 15px 8px; }
 .workspace .notice[data-error] { color: #ffd1a5; }
+.readback { margin: 16px 0 0; }
+.readback-grid { display: grid; grid-template-columns: minmax(0, 1fr) 318px; align-items: start; gap: 16px; }
+#readback-map { display: block; width: 100%; height: 220px; background: #101f24; }
+.legend.states { flex-wrap: wrap; }
+.legend.states span { width: 12px; height: 10px; }
+.legend.states .agree { background: #8bbf6a; }
+.legend.states .pending { background: #c9c3b6; }
+.legend.states .deviation { background: #e0a44a; }
+.legend.states .conflict { background: #c4553f; }
+.readback-rows { font-size: .85rem; padding: 6px 15px 12px; color: #d4ded8; }
+.readback-rows summary { cursor: pointer; }
+#readback-rows { margin: 6px 0; padding-left: 20px; max-height: 190px; overflow: auto; overflow-wrap: anywhere; }
+@media (max-width: 870px) { .readback-grid { grid-template-columns: 1fr; } }

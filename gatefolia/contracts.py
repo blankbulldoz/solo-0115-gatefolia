@@ -6,6 +6,8 @@ from .faults import Rejected
 from .limits import MAX_PACKET
 from .policy import Policy
 
+READBACK = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
+
 
 def packet(value):
     maximum = 4 * ((MAX_PACKET + 2) // 3)
@@ -37,4 +39,33 @@ def policy(container):
 def digest(value):
     if not isinstance(value, str) or re.fullmatch(r"[a-f0-9]{64}", value) is None:
         raise Rejected("digest", "摘要须为 64 位小写十六进制字符")
+    return value
+
+
+def readback_name(container, key="readback"):
+    value = container.get(key)
+    if not isinstance(value, str) or READBACK.fullmatch(value) is None:
+        raise Rejected("readback_required", "回读编号须为 1–64 个字母、数字或 _.:-")
+    return value
+
+
+def readback_key(value):
+    if READBACK.fullmatch(value) is None:
+        raise Rejected("readback_missing", "回读编号格式无效", status=404)
+    return value
+
+
+def segments(container):
+    value = container.get("segments")
+    if not isinstance(value, list):
+        raise Rejected("segment_required", "请提交分段回读列表")
+    return value
+
+
+def revision(container):
+    if "revision" not in container or container["revision"] is None:
+        return None
+    value = container["revision"]
+    if type(value) is not int or value < 1:
+        raise Rejected("revision", "依据的结论版本须为正整数")
     return value

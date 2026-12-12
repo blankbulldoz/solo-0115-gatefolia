@@ -67,6 +67,16 @@
       ]
     },
     {
+      "id": "readback",
+      "purpose": "把分段回读按原始拍号接成三态图并签发回读结论",
+      "paths": [
+        "gatefolia/readback.py",
+        "gatefolia/readbacks.py",
+        "gatefolia/stitch.py",
+        "gatefolia/readback_samples.py"
+      ]
+    },
+    {
       "id": "admission",
       "purpose": "计算并开限值和复开暗隔的资格决定",
       "paths": [
@@ -178,6 +188,27 @@
         "保留首差和各闸位差异拍数"
       ],
       "verification": "python3 -m gatefolia.rehearsal compare"
+    },
+    {
+      "id": "readback",
+      "name": "分段回读对读",
+      "entry": "POST readback",
+      "module_ids": [
+        "http",
+        "representations",
+        "timeline",
+        "readback",
+        "evidence",
+        "storage",
+        "service"
+      ],
+      "success": "三态图分区吻合、确定偏离与仍待核，并给出每道首差首缺的原片段位置",
+      "failure": "覆盖不全、相反观测或确定偏离时拒绝签收",
+      "steps": [
+        "由 POST readback 接收分段回读并出三态结论",
+        "补采或替换后用原片段重走旧结论"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal readback"
     },
     {
       "id": "convert",

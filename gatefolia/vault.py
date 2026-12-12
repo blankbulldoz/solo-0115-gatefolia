@@ -17,6 +17,22 @@ class Vault:
         return connection
 
     @contextmanager
+    def exclusive(self):
+        """Serialise read-modify-write so version numbers cannot race."""
+        connection = self.connect()
+        connection.isolation_level = None
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            yield connection
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+        else:
+            connection.execute("COMMIT")
+        finally:
+            connection.close()
+
+    @contextmanager
     def transaction(self):
         with closing(self.connect()) as connection, connection:
             yield connection

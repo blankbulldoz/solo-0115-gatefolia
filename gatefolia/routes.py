@@ -1,6 +1,6 @@
 from urllib.parse import parse_qs, urlsplit
 
-from . import archive, contracts, register, samples
+from . import archive, contracts, readbacks, register, samples
 from .faults import Rejected
 from .workbench import ACTIONS
 
@@ -23,9 +23,18 @@ def get(path, vault):
                 raise Rejected("version", "样件仅有第一代和第二代格式")
             raw = samples.issue(name, int(version), options.get("fault", ["none"])[0])
             return raw, "application/octet-stream", f"gatefolia-{name}-{version}.gfs"
+        case ["readback-sample", name]:
+            return samples.readback_sheet(name)
         case ["original", key]:
             raw = archive.original(vault, contracts.digest(key))
             return raw, "application/octet-stream", f"gatefolia-{key[:12]}.gfs"
+        case ["readback", key]:
+            revision = options.get("revision", [None])[0]
+            if revision is not None:
+                if not revision.isascii() or not revision.isdecimal():
+                    raise Rejected("revision", "结论版本须为正整数")
+                revision = int(revision)
+            return readbacks.load(vault, contracts.readback_key(key), revision)
         case ["receipt", key]:
             return register.receipt(vault, contracts.digest(key))
         case ["register"]:

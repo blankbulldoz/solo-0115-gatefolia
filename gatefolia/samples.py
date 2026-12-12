@@ -1,9 +1,22 @@
-from . import envelope
+from . import contracts, envelope, readback_samples
 from .codec import encode
 from .faults import Rejected
 from .sample_waves import shape
 
 FAULTS = {"none": "完整谱件", "short": "附件截断", "bad-crc": "校验不符", "inner": "内层边界故障"}
+
+
+def readback_sheet(name):
+    """Deterministic segmented readback sheets for the wide eight-lane plan."""
+    if name not in ("campaign", "disputed", "late", "replacement"):
+        raise Rejected("sheet_missing", "没有这份回读单", status=404)
+    program = readback_samples.wide_plan()
+    sheet = {"campaign": readback_samples.campaign,
+             "disputed": readback_samples.disputed,
+             "late": readback_samples.late_fragment,
+             "replacement": readback_samples.replacement}[name]
+    return {"sheet": name, "packet": contracts.binary(encode(program, 2)),
+            "segments": sheet(program)}
 
 
 def issue(name, version, fault):
