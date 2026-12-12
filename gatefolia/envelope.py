@@ -12,18 +12,30 @@ CRC = Struct("<I")
 
 
 @dataclass(frozen=True, slots=True)
+class Heading:
+    """头部声明的接收边界：版本、时序几何和正文长度，后续切片按此划分。"""
+    version: int
+    clock: Clock
+    size: int
+
+    @property
+    def crc_at(self):
+        return HEADER_BYTES + self.size
+
+    @property
+    def total(self):
+        return self.crc_at + TRAILER_BYTES
+
+
+@dataclass(frozen=True, slots=True)
 class Envelope:
     version: int
     clock: Clock
     body: memoryview
 
 
-def read(raw: bytes) -> Envelope:
-    length = len(raw)
-    if length > MAX_PACKET:
-        raise Rejected("packet_limit", "谱件超过最大字节数", offset=MAX_PACKET)
-    if length < HEADER_BYTES:
-        raise Rejected("short_header", "谱件头部未收完整", offset=length)
+def heading(raw) -> Heading:
+    """校验 20 字节固定头并给出接收边界，整件与分段读取共用这一套声明检查。"""
     magic, version, lanes, flags, tick_us, ticks, size = HEADER.unpack_from(raw)
     if magic != MAGIC:
         raise Rejected("magic", "谱件识别字错误", offset=0)
@@ -34,15 +46,25 @@ def read(raw: bytes) -> Envelope:
     clock = Clock(lanes, tick_us, ticks)
     if size > MAX_PACKET - HEADER_BYTES - TRAILER_BYTES:
         raise Rejected("declared_limit", "正文长度声明越界", offset=16)
-    crc_at = HEADER_BYTES + size
-    expected = crc_at + TRAILER_BYTES
+    return Heading(version, clock, size)
+
+
+def read(raw: bytes) -> Envelope:
+    length = len(raw)
+    if length > MAX_PACKET:
+        raise Rejected("packet_limit", "谱件超过最大字节数", offset=MAX_PACKET)
+    if length < HEADER_BYTES:
+        raise Rejected("short_header", "谱件头部未收完整", offset=length)
+    head = heading(raw)
+    crc_at = head.crc_at
+    expected = head.total
     if length != expected:
         code = "truncated" if length < expected else "trailing"
         raise Rejected(code, "实际字节数与声明不符", offset=min(length, expected))
     view = memoryview(raw)
     if crc32(view[:crc_at]) != CRC.unpack_from(view, crc_at)[0]:
         raise Rejected("checksum", "包络校验不符", offset=crc_at)
-    return Envelope(version, clock, view[HEADER_BYTES:crc_at])
+    return Envelope(head.version, head.clock, view[HEADER_BYTES:crc_at])
 
 
 def write(version: int, clock: Clock, body: bytes) -> bytes:

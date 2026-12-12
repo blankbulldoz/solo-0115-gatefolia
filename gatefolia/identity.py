@@ -4,6 +4,11 @@ from struct import pack
 from .program import Program
 
 
+def packet_hasher():
+    """与 packet_identity 同源的增量摘要器，供分段收件逐片累积。"""
+    return sha256()
+
+
 def packet_identity(raw: bytes) -> str:
     return sha256(raw).hexdigest()
 

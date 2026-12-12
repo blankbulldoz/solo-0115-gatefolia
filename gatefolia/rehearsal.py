@@ -5,12 +5,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
+from . import chunkcheck
 from .contracts import binary, packet
 from .server import Desk
 from .vault import Vault
 from .visit import Visit
 
-WORKFLOWS = ("issue", "intake", "scope", "compare", "convert", "qualify", "publish", "original", "register", "verify", "receipt")
+WORKFLOWS = ("issue", "intake", "scope", "compare", "convert", "qualify", "publish", "original", "register", "verify", "receipt", "chunks")
 
 
 def check(holds, label):
@@ -61,6 +62,8 @@ def run(visit, name):
             results.append((result["passed"], result["first"]))
         check([x[0] for x in results] == [True, False, False], "资格判定有误")
         return {"outcomes": results}
+    if name == "chunks":
+        return chunkcheck.run()
     condition = {"parallel": 1, "dark": 2}
     record = visit.post("publish", {**a, **condition})
     if name == "publish":

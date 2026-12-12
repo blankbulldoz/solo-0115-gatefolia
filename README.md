@@ -29,6 +29,8 @@ JSON 操作走 `POST`，`packet` 是谱件的 Base64 字符串。`intake` 查验
 
 可以在 Python 中用 `Clock(lanes, tick_us, ticks)` 与 `Program(clock, wave)` 制备确定性的离线谱件。`wave` 是逐拍开闸位掩码的 `bytes`。例如 `bytes([0, 1, 1, 2, 0])` 表示两路五拍的开关状态。`gatefolia.codec.encode(program, 1)` 和 `encode(program, 2)` 生成两代可读的谱件。生产样件的具体开区间见 `gatefolia/sample_waves.py`。
 
+收件也可分段进行：`codec.Receiver()` 的 `feed` 接受连续字节片段（空片段无妨），整件收齐后 `finish` 返回与整件读取相同的结果；`codec.decode` 本身也走这一契约，拒收类别与绝对偏移不随切片改变。`python3 -m gatefolia.rehearsal chunks` 用逐字节切片、夹空片、在校验字段中间换片和提前结束对照整件读取，并在满长输入上核查解码端常驻工作缓冲。
+
 ```bash
 python3 -m compileall -q gatefolia
 python3 -m gatefolia.rehearsal all

@@ -55,6 +55,10 @@
     {
       "workflow_id": "receipt",
       "command": "python3 -m gatefolia.rehearsal receipt"
+    },
+    {
+      "workflow_id": "chunks",
+      "command": "python3 -m gatefolia.rehearsal chunks"
     }
   ]
 }
