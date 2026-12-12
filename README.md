@@ -32,6 +32,16 @@ JSON 操作走 `POST`，`packet` 是谱件的 Base64 字符串。`intake` 查验
 ```bash
 python3 -m compileall -q gatefolia
 python3 -m gatefolia.rehearsal all
+python3 -m gatefolia.nightshift run "$(mktemp -d)"
 ```
 
 演练为每项操作实际开启回环 HTTP 服务和独立的临时 SQLite 存档。输出展示成功行为和相应拒收，每项也可按 `.project-runtime.json` 中的命令单独运行。自动测试套件留待后续。
+
+## 夜班两轮交接复演
+
+`python3 -m gatefolia.nightshift run [临时目录]` 在干净临时库里复现一次夜班调查：2 个工位（WS-A/WS-B）各持隔离 SQLite 签收档，对应 2 个批次（B2401/B2402）。夜班收到未标注批次的 V1 边沿表与 V2 位平面各一包（波形完全相同、原件摘要不同）。
+
+- `master_archive/` 是不可变档案副本（签收档、交接台账、调度派件联、值班名册、收件筐），两轮调查从同一份副本各取工作拷贝，只写 `round*/field_notes` 现场记录，签收档零改动有全量 SHA-256 记录佐证。
+- 第一轮：同拍对读确认两包波形一致；两张 JSON 收条各自独立复验通过、互换即被 `receipt_mismatch` 拒收；按实际台账与派件联把两件分别归入 B2401、B2402，两件均交接。
+- 第二轮：两份收条仍各自独立复验通过，但上一工位 B2402 一环缺席（派件联 DP-2402-11 缺失）且台账串批到 B2401。证据闭环的 V1 件照常交接，V2 件暂留，现场记录写明下一步找调度员白汀查补派件联、请值班员邵祁凭收条更正台账。
+- 结束时在另一个干净临时根再跑一遍，23 个证据文件（含两个 SQLite 签收档）字节级一致，写入 `REPRODUCIBILITY.json`；`python3 -m gatefolia.nightshift check <案例目录>` 可独立自检全部断言。
