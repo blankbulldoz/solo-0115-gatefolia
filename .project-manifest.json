@@ -63,7 +63,8 @@
         "gatefolia/program.py",
         "gatefolia/runs.py",
         "gatefolia/window.py",
-        "gatefolia/comparison.py"
+        "gatefolia/comparison.py",
+        "gatefolia/splice.py"
       ]
     },
     {
@@ -217,6 +218,26 @@
         "量出峰值、短暗隔和时间优先的违规"
       ],
       "verification": "python3 -m gatefolia.rehearsal qualify"
+    },
+    {
+      "id": "splice",
+      "name": "接缝制件",
+      "entry": "POST splice",
+      "module_ids": [
+        "http",
+        "representations",
+        "timeline",
+        "admission",
+        "service"
+      ],
+      "success": "区间内最早合格换点拼出复读一致的整段与可核对接缝记录",
+      "failure": "无合格换点时说明断在全闭接缝、并开或暗隔，成品与记录都不返回",
+      "steps": [
+        "由 POST splice 查验两份几何相同的原件与候选区间",
+        "从区间低端取最早两侧全闭且整段合格换点",
+        "复读成品并把段落、换点与跨接缝暗隔写入接缝记录"
+      ],
+      "verification": "python3 -m gatefolia.rehearsal splice"
     },
     {
       "id": "publish",

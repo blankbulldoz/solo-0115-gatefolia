@@ -18,6 +18,7 @@ python3 -m gatefolia
 2. 在「读窗口」输入 `[4,11)`。闸 0 在第 4–6 拍开启，闸 1 在第 7–10 拍开启。
 3. 将并开上限设为 1，暗隔设为 2。梯脉通过，齐亮在第 2 拍违反并开上限，贴边复开在第 8 拍违反暗隔。
 4. 选择通过件，签收后可在交接记录下载原件和 JSON 收条。使用「复验交回件」提交这对文件。换成同谱的另一种表示仍会因原件摘要不同而拒收。
+5. 在「接缝制件」放入换班甲与换班乙，条件为并开 1、暗隔 3，区间 `[0,29)` 会因第 8 拍接缝暗隔仅 2 拍而拒收；把区间改为 `[17,18)` 得到换点 17 的成品和接缝记录。
 
 「转换表示」先复读新字节再提供下载。输入窗口越界、对照几何不符、原件损坏或资格不通过时，页面显示拒绝原因。现场异常可用样件选择中的截断、校验和错误、内层边界故障模拟。
 
@@ -25,7 +26,13 @@ python3 -m gatefolia
 
 入口均以 `/gatefolia/v1/` 开头。`GET sample/ladder?version=2` 获取二进制样件，其他样件为 `together` 和 `close-return`。`fault` 可取 `short`、`bad-crc` 或 `inner`。`GET register` 查看最近 30 张收条，可加 `wave_id` 筛选。`GET original/<packet_id>` 与 `GET receipt/<receipt_id>` 取回已存原件和收条。`GET ready` 用于同机就绪探测。
 
-JSON 操作走 `POST`，`packet` 是谱件的 Base64 字符串。`intake` 查验谱件，`scope` 加 `start` 和 `end` 读取半开区间，`compare` 加同样编码的 `reference` 对读，`convert` 加数字 `version` 出件，`qualification` 和 `publish` 加整数 `parallel` 和 `dark` 计算资格或签收，`verify` 加 JSON 对象 `receipt` 复算回执。服务支持最大 65,536 拍，二进制输入上限 327,704 字节。位级格式及校验顺序见 [PROJECT_SPEC.md](PROJECT_SPEC.md)。
+JSON 操作走 `POST`，`packet` 是谱件的 Base64 字符串。`intake` 查验谱件，`scope` 加 `start` 和 `end` 读取半开区间，`compare` 加同样编码的 `reference` 对读，`convert` 加数字 `version` 出件，`qualification` 和 `publish` 加整数 `parallel` 和 `dark` 计算资格或签收，`splice` 加 `reference`、`start`、`end`、`version`、`parallel`、`dark` 接缝制件，`verify` 加 JSON 对象 `receipt` 复算回执。服务支持最大 65,536 拍，二进制输入上限 327,704 字节。位级格式及校验顺序见 [PROJECT_SPEC.md](PROJECT_SPEC.md)。
+
+## 接缝制件
+
+「接缝制件」把两份几何相同的已验原件接成一段：换点前走左段原件，换点起走右段原件。左段负责 `[0, k)`，右段负责 `[k, 总拍数)`。候选区间 `[start, end)` 内从低端逐拍找第一个合格换点，要求两份原件在 `k-1` 与 `k` 两拍都全闭，并且接好的整段通过所填的并开与最短暗隔限制。响应返回复读一致的成品字节与一份接缝记录（JSON 中含左右原件摘要、两侧半开区间、换点两拍掩码、跨接缝暗隔与整段资格），可下载留存。
+
+「换班甲」与「换班乙」各自通过并开 1、暗隔 3：在 `[0, 29)` 上最早的共同全闭点是 8，由左段暗隔 3 与右段暗隔 2 拼成 2 拍，低于下限，因此被 `dark` 拒收；把区间收窄到 `[17, 18)` 只剩合格换点 17，制件成功。没有合格点时返回 `not_spliced`，`details.rule` 说明断在全闭接缝、并开还是暗隔，且不返回成品与记录。
 
 可以在 Python 中用 `Clock(lanes, tick_us, ticks)` 与 `Program(clock, wave)` 制备确定性的离线谱件。`wave` 是逐拍开闸位掩码的 `bytes`。例如 `bytes([0, 1, 1, 2, 0])` 表示两路五拍的开关状态。`gatefolia.codec.encode(program, 1)` 和 `encode(program, 2)` 生成两代可读的谱件。生产样件的具体开区间见 `gatefolia/sample_waves.py`。
 

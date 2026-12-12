@@ -1,6 +1,9 @@
-from . import archive, codec, comparison, contracts, recode, receipts, window
+from . import archive, codec, comparison, contracts, receipts, recode, window
 from .faults import Rejected
+from .identity import packet_identity, wave_identity
 from .qualification import qualify
+from .receipts import canonical
+from .splice import splice as build_splice
 
 
 def intake(vault, data):
@@ -45,5 +48,46 @@ def verify(vault, data):
     return receipts.validate(accepted, record)
 
 
+def splice(vault, data):
+    left_raw = contracts.packet(data.get("packet"))
+    right_raw = contracts.packet(data.get("reference"))
+    start = contracts.integer(data, "start", "候选起点")
+    end = contracts.integer(data, "end", "候选止点")
+    goal = contracts.integer(data, "version", "目标格式")
+    if goal not in (1, 2):
+        raise Rejected("version", "目标格式只支持第一代或第二代")
+    rules = contracts.policy(data)
+    left = codec.decode(left_raw)
+    right = codec.decode(right_raw)
+    made = build_splice(left.program, right.program, start, end, rules)
+    artifact = codec.encode(made.program, goal)
+    reread = codec.decode(artifact)
+    if (reread.wave_id != wave_identity(made.program)
+            or not comparison.compare(made.program, reread.program)["equal"]):
+        raise Rejected("round_trip", "复读与接好的整段不一致，未发制件", status=500)
+    ticks = made.program.clock.ticks
+    # The seam sits between two ticks: the left original accounts for the
+    # half-open interval [0, tick) and the right for [tick, ticks).
+    record = {
+        "schema": 1,
+        "tick": made.tick,
+        "candidates": made.seam["candidates"],
+        "segments": [
+            {"side": "left", "packet_id": left.packet_id, "wave_id": left.wave_id,
+             "version": left.version, "start": 0, "end": made.tick},
+            {"side": "right", "packet_id": right.packet_id, "wave_id": right.wave_id,
+             "version": right.version, "start": made.tick, "end": ticks},
+        ],
+        "closed_ticks": made.seam["closed_ticks"],
+        "dark": made.seam["dark"],
+        "policy": rules.view(),
+        "qualification": made.qualification,
+    }
+    seam_id = packet_identity(canonical(record))
+    return {"packet": contracts.binary(artifact), **reread.view(),
+            "splice": {"seam_id": seam_id, **record}}
+
+
 ACTIONS = {"intake": intake, "scope": scope, "compare": compare, "convert": convert,
-           "qualification": qualification, "publish": publish, "verify": verify}
+           "qualification": qualification, "publish": publish, "verify": verify,
+           "splice": splice}

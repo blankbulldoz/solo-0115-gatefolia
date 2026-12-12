@@ -30,7 +30,7 @@
         <section aria-labelledby="intake-title">
           <h2 id="intake-title">谱件收件</h2>
           <form id="sample-form">
-            <div class="two"><label>样件<select name="name"><option value="ladder">梯脉</option><option value="together">齐亮</option><option value="close-return">贴边复开</option></select></label>
+            <div class="two"><label>样件<select name="name"><option value="ladder">梯脉</option><option value="together">齐亮</option><option value="close-return">贴边复开</option><option value="shift-a">换班甲</option><option value="shift-b">换班乙</option></select></label>
             <label>表示<select name="version"><option value="1">边沿表</option><option value="2">位平面</option></select></label></div>
             <label>样件工况<select name="fault"><option value="none">完整谱件</option><option value="short">附件截断</option><option value="bad-crc">校验不符</option><option value="inner">内层边界故障</option></select></label>
             <button>打开样件</button>
@@ -52,6 +52,18 @@
     <div class="ribbon">
       <section><h2>同拍对读</h2><form id="compare-form" class="inline"><label>对照谱件<input name="file" type="file" required></label><button>比对</button></form><p class="notice" id="compare-result" role="status"></p></section>
       <section><h2>转换表示</h2><form id="convert-form" class="inline"><label>成品格式<select name="version"><option value="2">位平面</option><option value="1">边沿表</option></select></label><button>复读并下载</button></form><p class="notice" id="convert-result" role="status"></p></section>
+      <section aria-labelledby="splice-title">
+        <h2 id="splice-title">接缝制件</h2>
+        <form id="splice-form">
+          <div class="two"><label>左段原件（换点前）<input name="left" type="file" required></label><label>右段原件（换点起）<input name="right" type="file" required></label></div>
+          <div class="two"><label>候选起点<input name="start" type="number" min="0" value="0" required></label><label>候选止点<input name="end" type="number" min="1" value="29" required></label></div>
+          <div class="two"><label>成品格式<select name="version"><option value="2">位平面</option><option value="1">边沿表</option></select></label><label>同时开启上限<input name="parallel" type="number" min="1" max="8" value="1" required></label></div>
+          <div class="two"><label>最短暗隔<input name="dark" type="number" min="0" value="3" required></label><div></div></div>
+          <div class="buttons"><button class="accent">接缝制件</button><button type="button" id="download-seam" hidden>下载接缝记录</button></div>
+        </form>
+        <p class="notice" id="splice-result" role="status"></p>
+        <details id="splice-record" hidden><summary>接缝记录</summary><div id="splice-detail"></div></details>
+      </section>
     </div>
   </section>
   <section id="handover" aria-labelledby="handover-title">

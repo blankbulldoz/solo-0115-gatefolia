@@ -84,5 +84,58 @@ handle("convert-form", "convert-result", async data => {
   note("convert-result", `复读一致 · ${representation(result.version)} · ${result.body_bytes} 字节正文`);
 });
 
+let seamRecord = null;
+
+function describeSeam(record) {
+  const [before, at] = record.closed_ticks;
+  const cast = [
+    `换点第 ${record.tick} 拍：左段负责 [0, ${record.tick})，右段负责 [${record.tick}, ${record.segments[1].end})`,
+    `${before.role}第 ${before.tick} 拍两侧掩码 ${before.left_mask}／${before.right_mask}，${at.role}第 ${at.tick} 拍两侧掩码 ${at.left_mask}／${at.right_mask}，均全闭`,
+    `原件左 ${record.segments[0].packet_id.slice(0, 12)} · 右 ${record.segments[1].packet_id.slice(0, 12)}`,
+  ];
+  const joined = record.dark.seam_reopens;
+  cast.push(joined.length
+    ? `跨接缝暗隔：${joined.map(item => `闸 ${item.lane} [${item.previous_close}, ${item.next_open}) 共 ${item.gap} 拍`).join("；")}`
+    : "跨接缝没有同闸位复开，暗隔均为各段内部暗隔");
+  cast.push(`成品资格 · 峰值 ${record.qualification.peak_parallel} 路 · 最短暗隔 ${record.qualification.minimum_dark === null ? "无复开" : `${record.qualification.minimum_dark} 拍`}`);
+  return cast;
+}
+
+handle("splice-form", "splice-result", async data => {
+  seamRecord = null;
+  find("download-seam").hidden = true;
+  find("splice-record").hidden = true;
+  const result = await post("splice", {
+    packet: await toPacket(data.get("left")),
+    reference: await toPacket(data.get("right")),
+    start: Number(data.get("start")),
+    end: Number(data.get("end")),
+    version: Number(data.get("version")),
+    parallel: Number(data.get("parallel")),
+    dark: Number(data.get("dark")),
+  });
+  const record = result.splice;
+  seamRecord = record;
+  download(asBlob(result.packet), `光闸谱-接缝-${result.packet_id.slice(0, 12)}.gfs`);
+  find("download-seam").hidden = false;
+  const detail = find("splice-detail");
+  detail.replaceChildren();
+  for (const line of describeSeam(record)) {
+    const item = document.createElement("p");
+    item.textContent = line;
+    detail.append(item);
+  }
+  find("splice-record").hidden = false;
+  find("splice-record").open = true;
+  const examined = record.candidates.examined;
+  note("splice-result", `换点第 ${record.tick} 拍 · 核过 ${examined} 个全闭候选`);
+});
+find("download-seam").addEventListener("click", () => {
+  if (!seamRecord) return;
+  const blob = new Blob([JSON.stringify(seamRecord, null, 2)], { type: "application/json" });
+  download(blob, `光闸接缝-${seamRecord.seam_id.slice(0, 12)}.json`);
+});
+find("download-seam").href = "#scope";
+
 loadSample("ladder", 1, "none", "梯脉样件");
 refresh().catch(error => note("register-result", error.message, true));
