@@ -14,7 +14,7 @@ h2 { font-size: 17px; font-weight: 700; }
 .title-line { display: flex; gap: 16px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; margin: 0 0 12px; }
 .title-line p, .notice { color: var(--muted); overflow-wrap: anywhere; }
 .notice:empty { display: none; }
-.notice { margin-top: 7px; min-height: 1.4em; font-size: .88rem; }
+.notice { margin-top: 7px; min-height: 1.4em; font-size: .88rem; white-space: pre-line; }
 .notice[data-error] { color: #8c3422; font-weight: 600; }
 .desk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 318px; align-items: start; gap: 16px; }
 .instrument { display: grid; gap: 12px; }

@@ -1,5 +1,5 @@
 import { asBlob, download, get, post, toPacket } from "./client.js";
-import { find, handle, note, representation } from "./display.js";
+import { evidenceLines, find, handle, note, representation } from "./display.js";
 import { renderWindow } from "./plot.js";
 import { refresh } from "./register.js";
 
@@ -29,7 +29,10 @@ async function accept(load, name) {
     note("intake-result", `查验通过 · ${summary.body_bytes} 字节正文 · 原件 ${summary.packet_id.slice(0, 12)}`);
     for (const id of ["scope-result", "policy-result", "compare-result", "convert-result"]) note(id, "");
   } catch (error) {
-    if (order === nextSelection) note("intake-result", `${error.message}${current ? "。当前时轴保留上一份通过件。" : ""}`, true);
+    if (order !== nextSelection) return;
+    const suffix = current ? "。当前时轴保留上一份通过件。" : "";
+    const detail = evidenceLines(error.evidence);
+    note("intake-result", detail.length ? `${error.message}${suffix}\n${detail.join("\n")}` : `${error.message}${suffix}`, true);
   }
 }
 

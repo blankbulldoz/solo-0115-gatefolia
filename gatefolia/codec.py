@@ -22,7 +22,7 @@ class Intake:
 def decode(raw: bytes) -> Intake:
     framed = envelope.read(raw)
     reader = edges if framed.version == 1 else planes
-    program = Program(framed.clock, reader.decode(framed.clock, framed.body))
+    program = Program(framed.clock, reader.decode(framed.clock, framed.body, len(raw)))
     return Intake(framed.version, len(framed.body), program, packet_identity(raw), wave_identity(program))
 
 

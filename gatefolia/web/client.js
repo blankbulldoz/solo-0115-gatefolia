@@ -6,7 +6,9 @@ async function checked(response) {
   const error = data.error;
   if (!error) throw new Error("请求未完成，请稍后重试");
   const position = Number.isInteger(error.offset) ? `（字节 ${error.offset}）` : "";
-  throw new Error(`${error.message}${position}`);
+  const failure = new Error(`${error.message}${position}`);
+  failure.evidence = error.evidence ?? null;
+  throw failure;
 }
 
 export async function get(route) {

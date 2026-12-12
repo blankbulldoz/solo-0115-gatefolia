@@ -32,7 +32,7 @@
           <form id="sample-form">
             <div class="two"><label>样件<select name="name"><option value="ladder">梯脉</option><option value="together">齐亮</option><option value="close-return">贴边复开</option></select></label>
             <label>表示<select name="version"><option value="1">边沿表</option><option value="2">位平面</option></select></label></div>
-            <label>样件工况<select name="fault"><option value="none">完整谱件</option><option value="short">附件截断</option><option value="bad-crc">校验不符</option><option value="inner">内层边界故障</option></select></label>
+            <label>样件工况<select name="fault"><option value="none">完整谱件</option><option value="short">附件截断</option><option value="bad-crc">校验不符</option><option value="inner">内层边界故障</option><option value="dup-edge">重复拍号边沿表</option><option value="tail-bit">单路尾位错误位平面</option><option value="dup-edge-crc">重复拍号·校验不符</option><option value="tail-bit-crc">尾位错误·校验不符</option></select></label>
             <button>打开样件</button>
           </form>
           <form id="intake-form" class="upload"><label>导入谱件<input name="file" type="file" required></label><button>查验</button></form>
