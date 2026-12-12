@@ -1,10 +1,11 @@
 from urllib.parse import parse_qs, urlsplit
 
-from . import archive, contracts, register, samples
+from . import archive, contracts, page_demos, paging, register, samples
 from .faults import Rejected
 from .workbench import ACTIONS
 
 PREFIX = "/gatefolia/v1/"
+PAGE_SAMPLES = {"long-open": page_demos.long_open, "dense-flip": page_demos.dense_flip}
 
 
 def get(path, vault):
@@ -23,6 +24,19 @@ def get(path, vault):
                 raise Rejected("version", "样件仅有第一代和第二代格式")
             raw = samples.issue(name, int(version), options.get("fault", ["none"])[0])
             return raw, "application/octet-stream", f"gatefolia-{name}-{version}.gfs"
+        case ["pages", name]:
+            builder = PAGE_SAMPLES.get(name)
+            if builder is None:
+                raise Rejected("sample_missing", "没有此分页样件", status=404)
+            program = builder()
+            frames = paging.paginate(program)
+            document = {
+                "group_id": paging.group_identity(program).hex(),
+                "page_count": len(frames),
+                "page_bytes": paging.PAGE_BYTES,
+                "pages": [contracts.binary(frame) for frame in frames],
+            }
+            return document
         case ["original", key]:
             raw = archive.original(vault, contracts.digest(key))
             return raw, "application/octet-stream", f"gatefolia-{key[:12]}.gfs"

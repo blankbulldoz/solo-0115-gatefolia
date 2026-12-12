@@ -34,6 +34,9 @@ button:disabled { cursor: wait; opacity: .55; }
 .upload { border-top: 1px solid var(--line); padding-top: 9px; }
 .upload label { flex: 1; }
 .ribbon { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0 32px; }
+.paging { margin: 8px 0 32px; }
+.paging > section { border: 1px solid var(--line); border-radius: 6px; background: var(--white); padding: 13px 15px; margin-top: 14px; }
+#page-held { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: .86rem; color: var(--muted); }
 .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: white; margin: 10px 0 16px; }
 table { width: 100%; min-width: 550px; border-collapse: collapse; }
 th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 12px; }

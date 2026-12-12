@@ -20,6 +20,7 @@ async function accept(load, name) {
     const scope = await post("scope", { packet, start: 0, end });
     if (order !== nextSelection) return;
     current = { packet, summary };
+    window.__gatefoliaCurrent = current;
     find("current-name").textContent = name;
     find("clock-label").textContent = `${summary.lanes} 路 · ${summary.ticks} 拍 · 每拍 ${summary.tick_us} 微秒 · ${representation(summary.version)}`;
     find("window-form").elements.start.value = 0;
